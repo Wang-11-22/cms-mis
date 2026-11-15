@@ -67,9 +67,24 @@ mvn clean package
 
 ## 部署（Tomcat 9）
 
-1. 将 `target/cms-mis.war` 复制到 `%CATALINA_HOME%\webapps\`
-2. 启动 Tomcat：`bin\startup.bat`
-3. 访问 `http://localhost:8080/cms-mis/`
+本项目统一按**根上下文 `/`** 部署，访问路径为 `http://localhost:8080/`。
+
+### IDEA 本地运行
+
+1. Run/Debug Configurations 中选择 Tomcat 9
+2. `Deployment` 标签添加 `cms-mis:war exploded`
+3. `Application context` 填 `/`
+4. 启动后访问 `http://localhost:8080/`
+
+### 手动部署到独立 Tomcat
+
+1. `mvn clean package` 得到 `target/cms-mis.war`
+2. **将 war 重命名为 `ROOT.war`**，复制到 `%CATALINA_HOME%\webapps\`（覆盖原有的 ROOT）
+3. `bin\startup.bat` 启动
+4. 访问 `http://localhost:8080/`
+
+> 重命名是为了让上下文保持为 `/`，与 IDEA 中的运行配置一致；
+> 若不改名，应用会被部署到 `/cms-mis`，前端接口路径与静态资源路径都会失配。
 
 > 本地数据库口令写在 `src/main/resources/jdbc.properties`（已被 `.gitignore` 排除），
 > 参考 `jdbc.properties.example` 复制后填写。
