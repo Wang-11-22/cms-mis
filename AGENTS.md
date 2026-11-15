@@ -2,7 +2,7 @@
 
 ## 技术栈
 
-JDK 8 / Spring 5.3.31 / Spring MVC / MyBatis-Plus 3.5.5 / MySQL 8 / Tomcat 9 / war 包。
+JDK 21 / Spring 5.3.31 / Spring MVC / MyBatis-Plus 3.5.5 / MySQL 8 / Tomcat 9 / war 包。
 禁止引入 Spring Boot，禁止新增未经约定的第三方依赖（需要时先找王傲天加进 pom.xml）。
 
 ## 包结构
