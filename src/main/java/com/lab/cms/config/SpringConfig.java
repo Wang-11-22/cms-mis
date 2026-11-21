@@ -1,0 +1,106 @@
+package com.lab.cms.config;
+
+import com.alibaba.druid.pool.DruidDataSource;
+import com.baomidou.mybatisplus.annotation.DbType;
+import com.baomidou.mybatisplus.core.config.GlobalConfig;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
+import org.springframework.context.annotation.FilterType;
+import org.springframework.context.annotation.PropertySource;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.stereotype.Controller;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.web.bind.annotation.ControllerAdvice;
+
+import javax.sql.DataSource;
+
+/**
+ * 根容器：数据源、事务、MyBatis-Plus 工厂、Service 与切面。
+ * <p>Web 层（Controller / ControllerAdvice）由 {@link SpringMvcConfig} 所在的子容器负责，
+ * 避免父子容器重复创建 Bean。</p>
+ */
+@Configuration
+@PropertySource(value = "classpath:jdbc.properties", ignoreResourceNotFound = true)
+@ComponentScan(
+        basePackages = "com.lab.cms",
+        excludeFilters = {
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Controller.class),
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class)
+        })
+@MapperScan({
+        "com.lab.cms.auth.mapper",
+        "com.lab.cms.content.mapper",
+        "com.lab.cms.log.mapper"
+})
+@EnableTransactionManagement
+@EnableAspectJAutoProxy(proxyTargetClass = true)
+public class SpringConfig {
+
+    /** 保证 @Value("${jdbc.xxx}") 能与 jdbc.properties 一起工作 */
+    @Bean
+    public static PropertySourcesPlaceholderConfigurer propertySourcesPlaceholderConfigurer() {
+        return new PropertySourcesPlaceholderConfigurer();
+    }
+
+    /**
+     * Druid 数据源。这里不设置 initMethod，应用启动时不强制连库，
+     * 首次真正执行 SQL 时才初始化连接池，便于前端与配置类先行联调。
+     */
+    @Bean(destroyMethod = "close")
+    public DataSource dataSource(
+            @Value("${jdbc.driver:com.mysql.cj.jdbc.Driver}") String driver,
+            @Value("${jdbc.url:}") String url,
+            @Value("${jdbc.username:}") String username,
+            @Value("${jdbc.password:}") String password) {
+        DruidDataSource ds = new DruidDataSource();
+        ds.setDriverClassName(driver);
+        ds.setUrl(url);
+        ds.setUsername(username);
+        ds.setPassword(password);
+        ds.setInitialSize(2);
+        ds.setMinIdle(2);
+        ds.setMaxActive(10);
+        ds.setMaxWait(5000);
+        ds.setValidationQuery("SELECT 1");
+        ds.setTestWhileIdle(true);
+        return ds;
+    }
+
+    /** MyBatis-Plus 会话工厂：XML 映射 + 分页插件 + 乐观锁插件 */
+    @Bean
+    public SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
+        MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
+        factory.setDataSource(dataSource);
+        factory.setTypeAliasesPackage("com.lab.cms.**.entity");
+        factory.setMapperLocations(
+                new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/**/*.xml"));
+
+        MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
+        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
+        interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+        factory.setPlugins(interceptor);
+
+        GlobalConfig globalConfig = new GlobalConfig();
+        globalConfig.setBanner(false);
+        factory.setGlobalConfig(globalConfig);
+
+        return factory.getObject();
+    }
+
+    @Bean
+    public PlatformTransactionManager transactionManager(DataSource dataSource) {
+        return new DataSourceTransactionManager(dataSource);
+    }
+}
