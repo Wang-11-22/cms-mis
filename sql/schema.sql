@@ -1,7 +1,13 @@
 -- ============================================================
 -- cms-mis 数据库结构（8 张表）
--- 执行：mysql -uroot -p ssm_cms < sql/schema.sql
+-- 执行：mysql -uroot -p < sql/schema.sql
 -- ============================================================
+CREATE DATABASE IF NOT EXISTS ssm_cms
+    DEFAULT CHARACTER SET utf8mb4
+    DEFAULT COLLATE utf8mb4_general_ci;
+
+USE ssm_cms;
+
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS sys_oper_log;

@@ -1,9 +1,11 @@
 -- ============================================================
 -- cms-mis 初始化数据
--- 执行：mysql -uroot -p ssm_cms < sql/data.sql
+-- 执行：mysql -uroot -p < sql/data.sql
 -- 演示账号：admin/admin123  editor/editor123  auditor/audit123
 -- 密码存储：SHA-256(salt + 明文) 的十六进制小写
 -- ============================================================
+USE ssm_cms;
+
 SET NAMES utf8mb4;
 
 -- 角色

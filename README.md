@@ -79,9 +79,8 @@ cms-mis
 ## 数据库初始化
 
 ```bash
-mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS ssm_cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
-mysql -uroot -p ssm_cms < sql/schema.sql
-mysql -uroot -p ssm_cms < sql/data.sql
+mysql -uroot -p < sql/schema.sql
+mysql -uroot -p < sql/data.sql
 ```
 
 演示账号：`admin/admin123`（管理员）、`editor/editor123`（编辑）、`auditor/audit123`（审核员）。
