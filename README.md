@@ -76,6 +76,17 @@ cms-mis
 提交代码前请阅读 [AGENTS.md](AGENTS.md)：包结构、命名规范、统一返回体、禁止事项。
 设计文档与电子报告随项目电子版单独提交，`docs/` 目录不入库。
 
+## 数据库初始化
+
+```bash
+mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS ssm_cms DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;"
+mysql -uroot -p ssm_cms < sql/schema.sql
+mysql -uroot -p ssm_cms < sql/data.sql
+```
+
+演示账号：`admin/admin123`（管理员）、`editor/editor123`（编辑）、`auditor/audit123`（审核员）。
+密码以 `SHA-256(salt + 明文)` 存储，数据库中不保存明文。
+
 ## 构建
 
 ```bash
