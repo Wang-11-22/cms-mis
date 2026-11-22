@@ -64,9 +64,10 @@ com.lab.cms
 |---|---|---|
 | 标签（cms_tag、cms_article_tag） | 聂文韬 | `content/tag` |
 | 审核历史（cms_article_audit） | 聂文韬 | `content/audit` |
-| 评论（cms_comment） | 聂文韬 | `content/comment` |
+| 评论（cms_comment） | 任俊涛 | `content/comment` |
 | 附件上传（sys_attachment） | 王傲天 | `web/attachment`、`common/upload` |
-| 登录日志（sys_login_log） | 马孜彧 | `auth/login` |
+| 角色与权限管理 | 马孜彧 | `auth/role` |
+| 登录安全（失败锁定、限流） | 马孜彧 | `auth/login` |
 | 统计接口 | 王傲天 | `web/dashboard` |
 
 前端技术栈固定：Vue 3 + Vite + Element Plus + Pinia + Vue Router + axios，不得引入其他 UI 组件库。
