@@ -10,7 +10,7 @@
 | 构建 / 部署 | Maven（war）+ 外部 Tomcat 9 |
 | 后端 | Spring 5.3.31 + Spring MVC + MyBatis-Plus 3.5.5 |
 | 数据库 | MySQL 8.0（utf8mb4） |
-| 前端 | Vue 3 + Vite + Element Plus（构建产物随 war 同源部署） |
+| 前端 | Vue 3 + Vite + Element Plus + Pinia + Vue Router（构建产物随 war 同源部署） |
 | 其他 | Druid、Jackson、Hibernate Validator、Logback、Lombok |
 
 > 课程要求：必须使用 SSM 手写整合，不得使用 Spring Boot。

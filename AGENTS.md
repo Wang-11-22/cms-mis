@@ -58,3 +58,15 @@ com.lab.cms
 3. 不得改动 `sql/schema.sql` 的表结构（表已定稿，需要加字段先找王傲天）
 4. 提交前必须 `mvn -q compile` 通过
 5. 新增接口要同步在 ApiFox 里建同名用例，命名用中文功能名
+## 新增模块归属（增强档）
+
+| 模块 | 负责人 | 目录 |
+|---|---|---|
+| 标签（cms_tag、cms_article_tag） | 聂文韬 | `content/tag` |
+| 审核历史（cms_article_audit） | 聂文韬 | `content/audit` |
+| 评论（cms_comment） | 聂文韬 | `content/comment` |
+| 附件上传（sys_attachment） | 王傲天 | `web/attachment`、`common/upload` |
+| 登录日志（sys_login_log） | 马孜彧 | `auth/login` |
+| 统计接口 | 王傲天 | `web/dashboard` |
+
+前端技术栈固定：Vue 3 + Vite + Element Plus + Pinia + Vue Router + axios，不得引入其他 UI 组件库。
