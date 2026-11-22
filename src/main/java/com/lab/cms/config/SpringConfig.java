@@ -88,8 +88,9 @@ public class SpringConfig {
                 new PathMatchingResourcePatternResolver().getResources("classpath*:mapper/**/*.xml"));
 
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
+        // 顺序遵循 MyBatis-Plus 建议：分页插件先于乐观锁，避免 SQL 改写互相干扰
         interceptor.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));
+        interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
         factory.setPlugins(interceptor);
 
         GlobalConfig globalConfig = new GlobalConfig();
