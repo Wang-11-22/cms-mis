@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lab.cms.auth.mapper.SysPermissionMapper">
+
+    <resultMap id="BaseResultMap" type="com.lab.cms.auth.entity.SysPermission">
+        <id     column="id"          property="id"/>
+        <result column="perm_code"   property="permCode"/>
+        <result column="perm_name"   property="permName"/>
+        <result column="module"      property="module"/>
+        <result column="description" property="description"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <select id="selectPermCodesByRoleId" resultType="java.lang.String">
+        SELECT p.perm_code
+        FROM sys_role_permission rp
+                 INNER JOIN sys_permission p ON p.id = rp.perm_id
+        WHERE rp.role_id = #{roleId}
+        ORDER BY p.id
+    </select>
+
+</mapper>
