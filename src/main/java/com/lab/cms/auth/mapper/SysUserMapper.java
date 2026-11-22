@@ -2,6 +2,7 @@ package com.lab.cms.auth.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lab.cms.auth.entity.SysUser;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -18,4 +19,15 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
      * @return 权限编码列表，去重
      */
     List<String> selectPermCodesByUserId(@Param("userId") Long userId);
+
+    /**
+     * 写入用户-角色关联（注册时分配默认角色）。
+     * <p>sys_user_role 无对应实体，此处直接用 SQL 插入，避免为单表关联新增实体类。</p>
+     *
+     * @param userId 用户 ID
+     * @param roleId 角色 ID
+     * @return 影响行数
+     */
+    @Insert("INSERT INTO sys_user_role (user_id, role_id) VALUES (#{userId}, #{roleId})")
+    int insertUserRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
 }
