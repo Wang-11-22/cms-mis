@@ -10,6 +10,11 @@ USE ssm_cms;
 
 SET NAMES utf8mb4;
 
+DROP TABLE IF EXISTS cms_comment;
+DROP TABLE IF EXISTS cms_article_audit;
+DROP TABLE IF EXISTS cms_article_tag;
+DROP TABLE IF EXISTS cms_tag;
+DROP TABLE IF EXISTS sys_attachment;
 DROP TABLE IF EXISTS sys_oper_log;
 DROP TABLE IF EXISTS cms_article;
 DROP TABLE IF EXISTS cms_category;
@@ -151,3 +156,83 @@ CREATE TABLE sys_oper_log (
     KEY idx_log_username (username),
     KEY idx_log_module (module)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
+-- 9. 标签
+CREATE TABLE cms_tag (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(32)     NOT NULL COMMENT '标签名',
+    color       VARCHAR(16)              DEFAULT NULL COMMENT '展示颜色，如 #409EFF',
+    use_count   INT             NOT NULL DEFAULT 0 COMMENT '被引用次数（冗余统计）',
+    status      TINYINT         NOT NULL DEFAULT 1 COMMENT '1 启用 / 0 停用',
+    create_time DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_tag_name (name),
+    KEY idx_tag_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='标签表';
+
+-- 10. 文章-标签关联
+CREATE TABLE cms_article_tag (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    article_id  BIGINT UNSIGNED NOT NULL,
+    tag_id      BIGINT UNSIGNED NOT NULL,
+    create_time DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_article_tag (article_id, tag_id),
+    KEY idx_at_tag (tag_id),
+    CONSTRAINT fk_at_article FOREIGN KEY (article_id) REFERENCES cms_article (id) ON DELETE CASCADE,
+    CONSTRAINT fk_at_tag FOREIGN KEY (tag_id) REFERENCES cms_tag (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文章标签关联表';
+
+-- 11. 审核历史
+CREATE TABLE cms_article_audit (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    article_id  BIGINT UNSIGNED NOT NULL,
+    action      TINYINT         NOT NULL COMMENT '1 提交审核 / 2 审核通过 / 3 审核驳回 / 4 下架',
+    from_status TINYINT         NOT NULL COMMENT '变更前状态',
+    to_status   TINYINT         NOT NULL COMMENT '变更后状态',
+    auditor_id  BIGINT UNSIGNED          DEFAULT NULL COMMENT '操作人',
+    remark      VARCHAR(300)             DEFAULT NULL COMMENT '审核意见',
+    create_time DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_audit_article (article_id, id),
+    KEY idx_audit_auditor (auditor_id),
+    CONSTRAINT fk_audit_article FOREIGN KEY (article_id) REFERENCES cms_article (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文章审核历史表';
+
+-- 12. 附件元信息（文件落盘，库里只存元数据）
+CREATE TABLE sys_attachment (
+    id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    origin_name  VARCHAR(200)    NOT NULL COMMENT '原始文件名',
+    store_name   VARCHAR(120)    NOT NULL COMMENT '落盘文件名（UUID）',
+    file_path    VARCHAR(300)    NOT NULL COMMENT '相对路径，如 upload/2026/11/xxx.png',
+    ext          VARCHAR(16)     NOT NULL COMMENT '扩展名',
+    file_size    BIGINT          NOT NULL COMMENT '字节数',
+    content_type VARCHAR(100)             DEFAULT NULL,
+    biz_type     VARCHAR(32)     NOT NULL DEFAULT 'article' COMMENT '业务类型：article / avatar',
+    biz_id       BIGINT UNSIGNED          DEFAULT NULL COMMENT '关联业务主键',
+    uploader_id  BIGINT UNSIGNED NOT NULL,
+    status       TINYINT         NOT NULL DEFAULT 1 COMMENT '1 正常 / 0 已删除',
+    create_time  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_att_biz (biz_type, biz_id),
+    KEY idx_att_uploader (uploader_id),
+    CONSTRAINT fk_att_uploader FOREIGN KEY (uploader_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='附件元信息表';
+
+-- 13. 评论（parent_id 树形，0 表示顶级）
+CREATE TABLE cms_comment (
+    id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    article_id  BIGINT UNSIGNED NOT NULL,
+    parent_id   BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '父评论，0 为顶级',
+    user_id     BIGINT UNSIGNED NOT NULL,
+    content     VARCHAR(1000)   NOT NULL,
+    status      TINYINT         NOT NULL DEFAULT 0 COMMENT '0 待审 / 1 通过 / 2 拒绝',
+    like_count  INT             NOT NULL DEFAULT 0,
+    ip          VARCHAR(64)              DEFAULT NULL,
+    create_time DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_comment_article (article_id, status, create_time),
+    KEY idx_comment_parent (parent_id),
+    CONSTRAINT fk_comment_article FOREIGN KEY (article_id) REFERENCES cms_article (id) ON DELETE CASCADE,
+    CONSTRAINT fk_comment_user FOREIGN KEY (user_id) REFERENCES sys_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评论表';
