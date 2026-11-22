@@ -70,3 +70,9 @@ com.lab.cms
 | 统计接口 | 王傲天 | `web/dashboard` |
 
 前端技术栈固定：Vue 3 + Vite + Element Plus + Pinia + Vue Router + axios，不得引入其他 UI 组件库。
+## 分支模型（必须遵守）
+
+- `main` 是集成分支，**任何人不得直接提交**，只在检查点由组长合并
+- 每人一条长期分支：王傲天 `feat/base`、马孜彧 `feat/auth-login`、聂文韬 `feat/content`、任俊涛 `feat/frontend`
+- 日常直接推自己的长期分支，不需要等 PR；检查点前由组长合并到 main
+- 只允许对自己的分支执行 force push；main 与其他人的分支禁止
