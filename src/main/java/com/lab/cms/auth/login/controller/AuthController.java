@@ -44,7 +44,7 @@ public class AuthController {
      */
     @PostMapping("/login")
     public Result<LoginUserVO> login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
-        LoginUser loginUser = authService.authenticate(dto);
+        LoginUser loginUser = authService.authenticate(dto, resolveClientIp(request));
 
         // 登录前先作废旧会话：攻击者预先植入的 sessionId 在登录后失效
         HttpSession oldSession = request.getSession(false);
@@ -92,5 +92,15 @@ public class AuthController {
                 ? null
                 : user.getLastLoginTime().toString();
         return Result.ok(LoginUserVO.from(loginUser, lastLogin));
+    }
+
+    /**
+     * 解析客户端真实 IP。
+     * <p>只有在前面确有反向代理时才应信任 X-Forwarded-For；否则客户端可随意伪造，
+     * 令失败锁定形同虚设。本项目为课程环境直连 Tomcat，故取 remoteAddr。</p>
+     */
+    private static String resolveClientIp(HttpServletRequest request) {
+        String ip = request.getRemoteAddr();
+        return ip == null ? "unknown" : ip;
     }
 }
