@@ -40,3 +40,21 @@ com.lab.cms
 1. `mvn -q compile` 通过
 2. 只提交本模块相关文件，`git status` 逐项确认
 3. 提交信息格式：`feat(模块): 做了什么` / `fix(模块): 修了什么`
+## 分工与模块边界（AI 会话必须遵守）
+
+详细分工与时间线见 `TEAM.md`。修改代码前先确认自己处于哪个模块，只改对应目录：
+
+| 负责人 | 只能修改 |
+|---|---|
+| 王傲天 | `config/`、`common/`、`log/`、`auth/user`、`frontend/` 基建、`sql/` |
+| 马孜彧 | `auth/login`、`auth/aspect` |
+| 聂文韬 | `content/` 全部 |
+| 任俊涛 | `frontend/src/views/ArticleList.vue`、`LogList.vue`、`docs/api/`、测试用例 |
+
+硬性规则：
+
+1. 不得跨包修改他人代码，需要改动时先说明理由并在群里确认
+2. 不得修改 `pom.xml`、`SpringConfig`、`SpringMvcConfig`、`WebAppInitializer`、`common/` 下的公共类（仅王傲天可改）
+3. 不得改动 `sql/schema.sql` 的表结构（表已定稿，需要加字段先找王傲天）
+4. 提交前必须 `mvn -q compile` 通过
+5. 新增接口要同步在 ApiFox 里建同名用例，命名用中文功能名
