@@ -7,6 +7,7 @@ import com.lab.cms.auth.entity.SysUser;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.dto.LoginDTO;
 import com.lab.cms.auth.login.dto.RegisterDTO;
+import com.lab.cms.auth.login.security.LoginAttemptGuard;
 import com.lab.cms.auth.login.service.AuthService;
 import com.lab.cms.auth.mapper.SysRoleMapper;
 import com.lab.cms.auth.mapper.SysUserMapper;
@@ -44,14 +45,19 @@ public class AuthServiceImpl implements AuthService {
     /** 账号或密码错误的统一提示，不区分具体原因 */
     private static final String BAD_CREDENTIALS = "用户名或密码错误";
 
+    /** 与 LoginAttemptGuard 保持一致的锁定时长（分钟），仅用于提示文案 */
+    private static final int LOCK_MINUTES = 5;
+
     private static final int STATUS_ENABLED = 1;
 
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
+    private final LoginAttemptGuard attemptGuard;
 
-    public AuthServiceImpl(SysUserMapper userMapper, SysRoleMapper roleMapper) {
+    public AuthServiceImpl(SysUserMapper userMapper, SysRoleMapper roleMapper, LoginAttemptGuard attemptGuard) {
         this.userMapper = userMapper;
         this.roleMapper = roleMapper;
+        this.attemptGuard = attemptGuard;
     }
 
     @Override
@@ -93,8 +99,17 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginUser authenticate(LoginDTO dto) {
+    public LoginUser authenticate(LoginDTO dto, String clientIp) {
         String username = dto.getUsername().trim();
+
+        // 锁定检查放在最前：被锁定期间不做任何数据库查询，也不泄露账号是否存在
+        long lockRemaining = attemptGuard.lockedRemainingMillis(username, clientIp);
+        if (lockRemaining > 0) {
+            long minutes = (lockRemaining + 59_999) / 60_000;
+            log.warn("登录失败(账号锁定中): username={}, ip={}, 剩余{}分钟", username, clientIp, minutes);
+            throw new BusinessException(ErrorCode.FORBIDDEN,
+                    "登录失败次数过多，请 " + minutes + " 分钟后重试");
+        }
 
         SysUser user = userMapper.selectOne(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getUsername, username)
@@ -103,13 +118,22 @@ public class AuthServiceImpl implements AuthService {
         String salt = user == null ? "0000000000000000" : user.getSalt();
         boolean matched = PasswordUtils.verify(dto.getPassword(), salt, user == null ? "" : user.getPassword());
         if (user == null || !matched) {
-            log.warn("登录失败(凭据错误): username={}", username);
-            throw new BusinessException(ErrorCode.UNAUTHORIZED, BAD_CREDENTIALS);
+            int remain = attemptGuard.recordFailure(username, clientIp);
+            if (remain == 0) {
+                throw new BusinessException(ErrorCode.FORBIDDEN,
+                        "登录失败次数过多，账号已锁定 " + LOCK_MINUTES + " 分钟");
+            }
+            log.warn("登录失败(凭据错误): username={}, ip={}, 剩余尝试={}", username, clientIp, remain);
+            throw new BusinessException(ErrorCode.UNAUTHORIZED,
+                    BAD_CREDENTIALS + "，还可尝试 " + remain + " 次");
         }
         if (user.getStatus() == null || user.getStatus() != STATUS_ENABLED) {
             log.warn("登录失败(账号禁用): username={}", username);
             throw new BusinessException(ErrorCode.FORBIDDEN, "账号已被禁用，请联系管理员");
         }
+
+        // 密码正确才清空失败计数；禁用账号不计入失败，避免管理员被反复锁
+        attemptGuard.recordSuccess(username, clientIp);
 
         List<SysRole> roles = roleMapper.selectByUserId(user.getId());
         SysRole primaryRole = roles.isEmpty() ? null : roles.get(0);

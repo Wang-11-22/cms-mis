@@ -23,11 +23,12 @@ public interface AuthService {
     /**
      * 校验账号密码并组装会话用户。
      *
-     * @param dto 登录参数
+     * @param dto      登录参数
+     * @param clientIp 来源 IP，用于失败锁定计数
      * @return 含权限集合的会话用户快照
-     * @throws com.lab.cms.common.BusinessException 账号或密码错误、账号被禁用时抛出
+     * @throws com.lab.cms.common.BusinessException 账号或密码错误、账号被禁用、失败次数过多时抛出
      */
-    LoginUser authenticate(LoginDTO dto);
+    LoginUser authenticate(LoginDTO dto, String clientIp);
 
     /**
      * 为已登录用户加载完整权限集合（登录与后续刷新共用）。
