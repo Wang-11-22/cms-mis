@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.lab.cms.common.MyMetaObjectHandler;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,7 +81,8 @@ public class SpringConfig {
 
     /** MyBatis-Plus 会话工厂：XML 映射 + 分页插件 + 乐观锁插件 */
     @Bean
-    public SqlSessionFactory sqlSessionFactory(DataSource dataSource) throws Exception {
+    public SqlSessionFactory sqlSessionFactory(DataSource dataSource,
+                                          MyMetaObjectHandler metaObjectHandler) throws Exception {
         MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
         factory.setDataSource(dataSource);
         factory.setTypeAliasesPackage("com.lab.cms.**.entity");
@@ -95,6 +97,8 @@ public class SpringConfig {
 
         GlobalConfig globalConfig = new GlobalConfig();
         globalConfig.setBanner(false);
+        // 纯 SSM 整合下 MP 不会自动装配 MetaObjectHandler，必须显式注册，否则 create_time/update_time 填充不生效
+        globalConfig.setMetaObjectHandler(metaObjectHandler);
         factory.setGlobalConfig(globalConfig);
 
         return factory.getObject();
