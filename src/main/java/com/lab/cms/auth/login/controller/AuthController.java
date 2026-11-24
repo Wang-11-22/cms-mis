@@ -4,8 +4,10 @@ import com.lab.cms.auth.login.LoginContext;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.LoginUserVO;
 import com.lab.cms.auth.login.dto.LoginDTO;
+import com.lab.cms.auth.login.dto.PermissionProfileVO;
 import com.lab.cms.auth.login.dto.RegisterDTO;
 import com.lab.cms.auth.login.service.AuthService;
+import com.lab.cms.auth.login.service.PermissionProfileService;
 import com.lab.cms.auth.mapper.SysUserMapper;
 import com.lab.cms.auth.entity.SysUser;
 import com.lab.cms.common.Result;
@@ -32,10 +34,14 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final AuthService authService;
+    private final PermissionProfileService permissionProfileService;
     private final SysUserMapper userMapper;
 
-    public AuthController(AuthService authService, SysUserMapper userMapper) {
+    public AuthController(AuthService authService,
+                          PermissionProfileService permissionProfileService,
+                          SysUserMapper userMapper) {
         this.authService = authService;
+        this.permissionProfileService = permissionProfileService;
         this.userMapper = userMapper;
     }
 
@@ -92,6 +98,16 @@ public class AuthController {
                 ? null
                 : user.getLastLoginTime().toString();
         return Result.ok(LoginUserVO.from(loginUser, lastLogin));
+    }
+
+    /**
+     * 当前用户的权限档案：权限编码 + 按模块分组的权限点。
+     * <p>供前端路由守卫与菜单渲染使用；只控制「显示」，后端切面仍会二次校验。</p>
+     */
+    @GetMapping("/permissions")
+    public Result<PermissionProfileVO> permissions(HttpServletRequest request) {
+        LoginUser loginUser = LoginContext.require(request);
+        return Result.ok(permissionProfileService.loadProfile(loginUser.getUserId()));
     }
 
     /**
