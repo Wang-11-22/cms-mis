@@ -10,8 +10,10 @@ import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.dto.ArticleDetailVO;
 import com.lab.cms.content.dto.ArticleSaveDTO;
+import com.lab.cms.content.entity.CmsTag;
 import com.lab.cms.content.mapper.ArticleListRow;
 import com.lab.cms.content.service.ArticleService;
+import com.lab.cms.content.service.TagService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.Valid;
+import java.util.List;
 
 /**
  * 文章接口。
@@ -42,9 +45,11 @@ import javax.validation.Valid;
 public class ArticleController {
 
     private final ArticleService articleService;
+    private final TagService tagService;
 
-    public ArticleController(ArticleService articleService) {
+    public ArticleController(ArticleService articleService, TagService tagService) {
         this.articleService = articleService;
+        this.tagService = tagService;
     }
 
     /** 分页多条件检索 */
@@ -115,6 +120,30 @@ public class ArticleController {
     @RequirePermission(PermConstants.ARTICLE_PUBLISH)
     public Result<Void> offline(@PathVariable Long id, HttpServletRequest request) {
         articleService.offline(id, currentUserId(request));
+        return Result.ok();
+    }
+
+    /**
+     * 查询某文章已绑定的标签。
+     * <p>详情接口已返回标签，本接口用于「只更新标签区域」的独立刷新。</p>
+     */
+    @GetMapping("/{id}/tags")
+    public Result<List<CmsTag>> tagsOfArticle(@PathVariable Long id) {
+        return Result.ok(tagService.tagsOfArticle(id));
+    }
+
+    /**
+     * 整体重设某文章的标签集合。
+     * <p>用 PUT 表达幂等语义：同样的标签集合重复提交结果一致；
+     * 传空数组表示清空全部标签。</p>
+     */
+    @PutMapping("/{id}/tags")
+    @RequirePermission(PermConstants.ARTICLE_EDIT)
+    public Result<Void> replaceTags(@PathVariable Long id,
+                                    @RequestBody(required = false) List<Long> tagIds,
+                                    HttpServletRequest request) {
+        // 走 Service 的同一套作者归属校验，避免给别人的文章改标签
+        articleService.replaceTags(id, tagIds, currentUserId(request));
         return Result.ok();
     }
 

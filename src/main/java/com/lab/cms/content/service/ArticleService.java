@@ -74,4 +74,14 @@ public interface ArticleService {
      * 下架：已发布 → 已下架。
      */
     void offline(Long id, Long operatorId);
+
+    /**
+     * 整体重设某文章的标签集合。
+     * <p>独立于 update：编辑正文与调整标签是两件事，
+     * 分开可让前端在编辑页只改标签时不必提交整篇文章。</p>
+     *
+     * @param tagIds 新标签集合；空表示清空
+     * @throws com.lab.cms.common.BusinessException 文章不存在 404、非作者且非管理员 403、标签不存在 400
+     */
+    void replaceTags(Long id, java.util.List<Long> tagIds, Long operatorId);
 }

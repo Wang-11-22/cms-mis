@@ -193,6 +193,16 @@ public class ArticleServiceImpl implements ArticleService {
         transit(id, operatorId, ArticleStatusMachine.Action.OFFLINE, operatorId);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void replaceTags(Long id, List<Long> tagIds, Long operatorId) {
+        CmsArticle article = requireArticle(id);
+        ensureCanModify(article, operatorId);
+        // 待审/已发布同样禁止改标签：标签影响检索与展示，属于线上内容的一部分
+        ensureEditable(article);
+        tagService.replaceArticleTags(id, tagIds);
+    }
+
     // ---------- 内部方法 ----------
 
     /**
