@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lab.cms.content.mapper.CmsCategoryMapper">
+
+    <resultMap id="BaseResultMap" type="com.lab.cms.content.entity.CmsCategory">
+        <id     column="id"          property="id"/>
+        <result column="parent_id"   property="parentId"/>
+        <result column="name"        property="name"/>
+        <result column="code"        property="code"/>
+        <result column="sort"        property="sort"/>
+        <result column="status"      property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, parent_id, name, code, sort, status, create_time, update_time
+    </sql>
+
+    <!-- 全量分类，按父节点与排序值排列；排序保证父节点一定排在其子节点之前，
+         这样内存组树时可以单遍完成，不需要多轮扫描 -->
+    <select id="selectAllOrdered" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM cms_category
+        <where>
+            <if test="onlyEnabled">
+                status = 1
+            </if>
+        </where>
+        ORDER BY parent_id ASC, sort ASC, id ASC
+    </select>
+
+    <!-- 自身 + 后代 ID。
+         用 UNION（去重）展开固定三层：本项目分类最多三级，
+         比递归 CTE 兼容性更好，执行计划也更直观。
+         若日后层级加深，需同步增加 UNION 分支或改用递归 CTE。 -->
+    <select id="selectSelfAndDescendantIds" resultType="java.lang.Long">
+        SELECT #{rootId} AS id
+        UNION
+        SELECT c1.id
+        FROM cms_category c1
+        WHERE c1.parent_id = #{rootId}
+        UNION
+        SELECT c2.id
+        FROM cms_category c2
+                 INNER JOIN cms_category c1 ON c2.parent_id = c1.id
+        WHERE c1.parent_id = #{rootId}
+    </select>
+
+</mapper>
