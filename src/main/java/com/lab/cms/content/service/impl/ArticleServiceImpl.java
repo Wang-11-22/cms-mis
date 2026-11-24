@@ -1,0 +1,298 @@
+package com.lab.cms.content.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.lab.cms.common.BusinessException;
+import com.lab.cms.common.ErrorCode;
+import com.lab.cms.auth.entity.SysRole;
+import com.lab.cms.auth.mapper.SysRoleMapper;
+import com.lab.cms.content.dto.ArticleDetailVO;
+import com.lab.cms.content.dto.ArticleSaveDTO;
+import com.lab.cms.content.entity.CmsArticle;
+import com.lab.cms.content.entity.CmsCategory;
+import com.lab.cms.content.mapper.ArticleListRow;
+import com.lab.cms.content.mapper.CmsArticleMapper;
+import com.lab.cms.content.mapper.CmsCategoryMapper;
+import com.lab.cms.content.service.ArticleService;
+import com.lab.cms.content.service.TagService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 文章服务实现。
+ * <p>关键约束：</p>
+ * <ul>
+ *   <li>新增文章一律从草稿开始，发布必须走状态机；</li>
+ *   <li>只有草稿与已下架可编辑，待审与已发布禁止改正文；</li>
+ *   <li>编辑与删除需要作者本人或 ADMIN，防止横向越权；</li>
+ *   <li>乐观锁冲突返回 409，提示用户重新加载而非静默覆盖。</li>
+ * </ul>
+ */
+@Service
+public class ArticleServiceImpl implements ArticleService {
+
+    private static final Logger log = LoggerFactory.getLogger(ArticleServiceImpl.class);
+
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final String ADMIN_ROLE = "ADMIN";
+
+    private final CmsArticleMapper articleMapper;
+    private final CmsCategoryMapper categoryMapper;
+    private final TagService tagService;
+    private final SysRoleMapper roleMapper;
+
+    public ArticleServiceImpl(CmsArticleMapper articleMapper,
+                              CmsCategoryMapper categoryMapper,
+                              TagService tagService,
+                              SysRoleMapper roleMapper) {
+        this.articleMapper = articleMapper;
+        this.categoryMapper = categoryMapper;
+        this.tagService = tagService;
+        this.roleMapper = roleMapper;
+    }
+
+    @Override
+    public IPage<ArticleListRow> page(int pageNo, int pageSize, Integer status,
+                                      Long categoryId, Long authorId, String keyword) {
+        int safePageNo = Math.max(pageNo, 1);
+        int safeSize = Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE);
+
+        // 说明：按父分类筛选时，理想行为是包含其所有子分类的文章。
+        // 当前 XML 只接受单个 categoryId，改用 IN 需要新增 Mapper 方法，
+        // 属「分页多条件检索」任务（D4）范围，此处先按分类直属文章筛选。
+        Page<ArticleListRow> page = new Page<>(safePageNo, safeSize);
+        return articleMapper.selectPageWithRefs(page, status, categoryId, authorId,
+                emptyToNull(keyword));
+    }
+
+    @Override
+    public ArticleDetailVO detail(Long id) {
+        CmsArticle article = requireArticle(id);
+        CmsCategory category = article.getCategoryId() == null
+                ? null : categoryMapper.selectById(article.getCategoryId());
+
+        ArticleDetailVO vo = new ArticleDetailVO();
+        vo.setId(article.getId());
+        vo.setTitle(article.getTitle());
+        vo.setSummary(article.getSummary());
+        vo.setContent(article.getContent());
+        vo.setCategoryId(article.getCategoryId());
+        vo.setCategoryName(category == null ? null : category.getName());
+        vo.setAuthorId(article.getAuthorId());
+        // 作者名由列表接口的 join 提供；详情页单独查会多一次往返，
+        // 这里返回 ID，由前端用已缓存的用户信息渲染，或后续用 UserMapper 补
+        vo.setStatus(article.getStatus());
+        vo.setStatusText(ArticleStatusMachine.statusText(article.getStatus()));
+        vo.setViewCount(article.getViewCount());
+        vo.setPublishTime(article.getPublishTime());
+        vo.setAuditBy(article.getAuditBy());
+        vo.setAuditTime(article.getAuditTime());
+        vo.setAuditRemark(article.getAuditRemark());
+        vo.setCreateTime(article.getCreateTime());
+        vo.setUpdateTime(article.getUpdateTime());
+        vo.setVersion(article.getVersion());
+        vo.setTags(tagService.tagsOfArticle(id));
+        return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long create(ArticleSaveDTO dto, Long authorId) {
+        ensureCategoryExists(dto.getCategoryId());
+
+        CmsArticle article = new CmsArticle();
+        article.setTitle(dto.getTitle().trim());
+        article.setSummary(trimToNull(dto.getSummary()));
+        article.setContent(dto.getContent());
+        article.setCategoryId(dto.getCategoryId());
+        article.setAuthorId(authorId);
+        // 新增一律草稿：即使有 publish 权限也不允许一步到已发布，
+        // 否则审核统计与审核历史会缺失
+        article.setStatus(CmsArticle.STATUS_DRAFT);
+        article.setViewCount(0);
+        article.setDeleted(0);
+        article.setVersion(0);
+        articleMapper.insert(article);
+
+        if (dto.getTagIds() != null && !dto.getTagIds().isEmpty()) {
+            tagService.replaceArticleTags(article.getId(), dto.getTagIds());
+        }
+
+        log.info("新增文章: id={}, title={}, authorId={}", article.getId(), article.getTitle(), authorId);
+        return article.getId();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void update(ArticleSaveDTO dto, Long operatorId) {
+        if (dto.getId() == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "文章 ID 不能为空");
+        }
+        CmsArticle existing = requireArticle(dto.getId());
+        ensureCanModify(existing, operatorId);
+        ensureEditable(existing);
+        ensureCategoryExists(dto.getCategoryId());
+
+        CmsArticle article = new CmsArticle();
+        article.setId(existing.getId());
+        article.setTitle(dto.getTitle().trim());
+        article.setSummary(trimToNull(dto.getSummary()));
+        article.setContent(dto.getContent());
+        article.setCategoryId(dto.getCategoryId());
+        // 前端回传的版本用于乐观锁；不回传则用当前版本（等价于最后写入生效，
+        // 由前端决定是否要强冲突检测）
+        article.setVersion(dto.getVersion() == null ? existing.getVersion() : dto.getVersion());
+
+        int affected = articleMapper.updateById(article);
+        if (affected == 0) {
+            // 乐观锁插件在版本不匹配时把 WHERE 加 version 条件，影响行数为 0
+            log.warn("文章更新冲突: id={}, 期望版本={}", dto.getId(), article.getVersion());
+            throw new BusinessException(ErrorCode.CONFLICT,
+                    "文章已被他人修改，请刷新后重试");
+        }
+
+        if (dto.getTagIds() != null) {
+            tagService.replaceArticleTags(existing.getId(), dto.getTagIds());
+        }
+
+        log.info("更新文章: id={}, operatorId={}", dto.getId(), operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long id, Long operatorId) {
+        CmsArticle article = requireArticle(id);
+        ensureCanModify(article, operatorId);
+
+        // @TableLogic：deleteById 实际是 UPDATE SET deleted = 1，数据行保留
+        articleMapper.deleteById(id);
+        log.info("删除文章: id={}, operatorId={}", id, operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void submitForAudit(Long id, Long operatorId) {
+        transit(id, operatorId, ArticleStatusMachine.Action.SUBMIT, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void publish(Long id, Long operatorId) {
+        transit(id, operatorId, ArticleStatusMachine.Action.APPROVE, operatorId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void offline(Long id, Long operatorId) {
+        transit(id, operatorId, ArticleStatusMachine.Action.OFFLINE, operatorId);
+    }
+
+    // ---------- 内部方法 ----------
+
+    /**
+     * 统一的状态迁移入口：校验状态机、更新状态字段与时间戳。
+     *
+     * @param auditBy 审核人；为 null 表示非审核动作（如提交审核）
+     */
+    private void transit(Long id, Long operatorId, ArticleStatusMachine.Action action, Long auditBy) {
+        CmsArticle article = requireArticle(id);
+        int current = article.getStatus() == null ? CmsArticle.STATUS_DRAFT : article.getStatus();
+
+        if (!ArticleStatusMachine.canTransit(current, action)) {
+            throw new BusinessException(ErrorCode.CONFLICT,
+                    "当前状态为「" + ArticleStatusMachine.statusText(current)
+                            + "」，不能执行该操作");
+        }
+        int next = ArticleStatusMachine.nextStatus(current, action);
+
+        CmsArticle update = new CmsArticle();
+        update.setId(id);
+        update.setStatus(next);
+        update.setVersion(article.getVersion());
+        if (next == CmsArticle.STATUS_PUBLISHED) {
+            update.setPublishTime(LocalDateTime.now());
+        }
+        if (auditBy != null) {
+            update.setAuditBy(auditBy);
+            update.setAuditTime(LocalDateTime.now());
+        }
+
+        int affected = articleMapper.updateById(update);
+        if (affected == 0) {
+            throw new BusinessException(ErrorCode.CONFLICT, "文章已被他人修改，请刷新后重试");
+        }
+        log.info("文章状态迁移: id={}, {} -> {}, action={}",
+                id, ArticleStatusMachine.statusText(current), ArticleStatusMachine.statusText(next), action);
+    }
+
+    private CmsArticle requireArticle(Long id) {
+        CmsArticle article = articleMapper.selectById(id);
+        if (article == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "文章不存在");
+        }
+        return article;
+    }
+
+    private void ensureCategoryExists(Long categoryId) {
+        if (categoryId == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择分类");
+        }
+        if (categoryMapper.selectById(categoryId) == null) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "所选分类不存在: " + categoryId);
+        }
+    }
+
+    private void ensureEditable(CmsArticle article) {
+        int status = article.getStatus() == null ? CmsArticle.STATUS_DRAFT : article.getStatus();
+        if (!ArticleStatusMachine.isEditable(status)) {
+            throw new BusinessException(ErrorCode.CONFLICT,
+                    "「" + ArticleStatusMachine.statusText(status)
+                            + "」状态的文章不可编辑，请先下架或等待审核完成");
+        }
+    }
+
+    /**
+     * 横向越权校验：只有作者本人或 ADMIN 可改删。
+     * <p>这里只做「是不是自己」的判断；「有没有 article:edit 权限」由切面负责，
+     * 两者职责不重叠。</p>
+     */
+    private void ensureCanModify(CmsArticle article, Long operatorId) {
+        if (operatorId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        if (operatorId.equals(article.getAuthorId())) {
+            return;
+        }
+        if (isAdmin(operatorId)) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.FORBIDDEN, "只能操作自己创建的文章");
+    }
+
+    /**
+     * 判断是否管理员：查库取角色编码，避免把管理员跨作者操作的场景一刀切禁掉。
+     * <p>只在需要跨作者操作时才查，作者本人改自己的文章不会触发这次查询。</p>
+     */
+    private boolean isAdmin(Long userId) {
+        List<SysRole> roles = roleMapper.selectByUserId(userId);
+        return roles.stream().anyMatch(r -> ADMIN_ROLE.equals(r.getRoleCode()));
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String emptyToNull(String value) {
+        return trimToNull(value);
+    }
+}
