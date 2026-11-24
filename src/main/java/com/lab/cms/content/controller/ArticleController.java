@@ -1,0 +1,133 @@
+package com.lab.cms.content.controller;
+
+import com.lab.cms.auth.aspect.RequirePermission;
+import com.lab.cms.auth.login.LoginContext;
+import com.lab.cms.auth.login.LoginUser;
+import com.lab.cms.auth.login.PermConstants;
+import com.lab.cms.common.BusinessException;
+import com.lab.cms.common.ErrorCode;
+import com.lab.cms.common.PageResult;
+import com.lab.cms.common.Result;
+import com.lab.cms.content.dto.ArticleDetailVO;
+import com.lab.cms.content.dto.ArticleSaveDTO;
+import com.lab.cms.content.mapper.ArticleListRow;
+import com.lab.cms.content.service.ArticleService;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.validation.Valid;
+
+/**
+ * 文章接口。
+ * <p>权限划分：</p>
+ * <ul>
+ *   <li>列表与详情：只要求登录（前台浏览、编辑选文章都要用）；</li>
+ *   <li>新增/编辑/删除：分别要求 article:add / article:edit / article:delete；</li>
+ *   <li>提交审核：article:publish（把自己的草稿送审）；</li>
+ *   <li>发布与下架：article:publish / article:publish，审核通过另用 article:audit。</li>
+ * </ul>
+ * <p>作者归属校验（只能改自己的文章）在 Service 层，权限点在校验「有没有这个动作的权限」，
+ * 两者不重叠。</p>
+ */
+@RestController
+@RequestMapping("/api/content/articles")
+public class ArticleController {
+
+    private final ArticleService articleService;
+
+    public ArticleController(ArticleService articleService) {
+        this.articleService = articleService;
+    }
+
+    /** 分页多条件检索 */
+    @GetMapping
+    public Result<PageResult<ArticleListRow>> page(
+            @RequestParam(value = "pageNo", required = false, defaultValue = "1") int pageNo,
+            @RequestParam(value = "pageSize", required = false, defaultValue = "10") int pageSize,
+            @RequestParam(value = "status", required = false) Integer status,
+            @RequestParam(value = "categoryId", required = false) Long categoryId,
+            @RequestParam(value = "authorId", required = false) Long authorId,
+            @RequestParam(value = "keyword", required = false) String keyword) {
+
+        return Result.ok(PageResult.of(
+                articleService.page(pageNo, pageSize, status, categoryId, authorId, keyword)));
+    }
+
+    /** 文章详情 */
+    @GetMapping("/{id}")
+    public Result<ArticleDetailVO> detail(@PathVariable Long id) {
+        return Result.ok(articleService.detail(id));
+    }
+
+    /** 新增文章，作者取自当前登录用户，不接受前端传入 */
+    @PostMapping
+    @RequirePermission(PermConstants.ARTICLE_ADD)
+    public Result<Long> create(@Valid @RequestBody ArticleSaveDTO dto, HttpServletRequest request) {
+        dto.setId(null);
+        return Result.ok(articleService.create(dto, currentUserId(request)));
+    }
+
+    /** 编辑文章 */
+    @PutMapping("/{id}")
+    @RequirePermission(PermConstants.ARTICLE_EDIT)
+    public Result<Void> update(@PathVariable Long id,
+                               @Valid @RequestBody ArticleSaveDTO dto,
+                               HttpServletRequest request) {
+        dto.setId(id);
+        articleService.update(dto, currentUserId(request));
+        return Result.ok();
+    }
+
+    /** 逻辑删除文章 */
+    @DeleteMapping("/{id}")
+    @RequirePermission(PermConstants.ARTICLE_DELETE)
+    public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
+        articleService.delete(id, currentUserId(request));
+        return Result.ok();
+    }
+
+    /** 提交审核：草稿 → 待审 */
+    @PostMapping("/{id}/submit")
+    @RequirePermission(PermConstants.ARTICLE_PUBLISH)
+    public Result<Void> submit(@PathVariable Long id, HttpServletRequest request) {
+        articleService.submitForAudit(id, currentUserId(request));
+        return Result.ok();
+    }
+
+    /** 审核通过：待审 → 已发布 */
+    @PostMapping("/{id}/approve")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
+    public Result<Void> approve(@PathVariable Long id, HttpServletRequest request) {
+        articleService.publish(id, currentUserId(request));
+        return Result.ok();
+    }
+
+    /** 下架：已发布 → 已下架 */
+    @PostMapping("/{id}/offline")
+    @RequirePermission(PermConstants.ARTICLE_PUBLISH)
+    public Result<Void> offline(@PathVariable Long id, HttpServletRequest request) {
+        articleService.offline(id, currentUserId(request));
+        return Result.ok();
+    }
+
+    /**
+     * 取当前登录用户 ID。
+     * <p>拦截器未注册时也可能走到这里，故仍做非空兜底，
+     * 避免把 null 传给 Service 后变成难查的空指针。</p>
+     */
+    private Long currentUserId(HttpServletRequest request) {
+        LoginUser loginUser = LoginContext.get(request);
+        if (loginUser == null || loginUser.getUserId() == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return loginUser.getUserId();
+    }
+}
