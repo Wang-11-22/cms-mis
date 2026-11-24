@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lab.cms.content.mapper.CmsTagMapper">
+
+    <resultMap id="BaseResultMap" type="com.lab.cms.content.entity.CmsTag">
+        <id     column="id"          property="id"/>
+        <result column="name"        property="name"/>
+        <result column="color"       property="color"/>
+        <result column="use_count"   property="useCount"/>
+        <result column="status"      property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, color, use_count, status, create_time, update_time
+    </sql>
+
+    <!-- 某文章已绑定的标签 -->
+    <select id="selectByArticleId" resultMap="BaseResultMap">
+        SELECT t.id, t.name, t.color, t.use_count, t.status, t.create_time, t.update_time
+        FROM cms_article_tag at
+                 INNER JOIN cms_tag t ON t.id = at.tag_id
+        WHERE at.article_id = #{articleId}
+        ORDER BY t.name
+    </select>
+
+    <!-- 批量取多篇文章的标签。
+         一次 IN 查询取回全部行，调用方按 articleId 分组即可，
+         避免按文章逐条查（列表页 N 篇 → N 次查询）。 -->
+    <select id="selectTagRowsByArticleIds" resultType="java.util.Map">
+        SELECT at.article_id AS articleId,
+               t.id          AS tagId,
+               t.name        AS tagName,
+               t.color       AS tagColor
+        FROM cms_article_tag at
+                 INNER JOIN cms_tag t ON t.id = at.tag_id
+        WHERE at.article_id IN
+        <foreach collection="articleIds" item="aid" open="(" separator="," close=")">
+            #{aid}
+        </foreach>
+        ORDER BY at.article_id, t.name
+    </select>
+
+</mapper>
