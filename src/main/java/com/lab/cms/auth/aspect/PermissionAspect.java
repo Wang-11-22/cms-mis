@@ -50,12 +50,14 @@ public class PermissionAspect {
 
         String[] requiredCodes = required.value();
         if (requiredCodes.length > 0 && !hasPermission(loginUser, requiredCodes, required.logical())) {
+            String target = describe(joinPoint);
             log.warn("权限拒绝: username={}, 需要={}, 实际={}, 接口={}",
                     loginUser.getUsername(),
                     Arrays.toString(requiredCodes),
                     loginUser.getPermissionCodes(),
-                    describe(joinPoint));
-            throw new BusinessException(ErrorCode.FORBIDDEN);
+                    target);
+            // 带缺失权限编码抛出，便于前端与联调定位；对用户仍展示通用 403 提示
+            throw new PermissionDeniedException(requiredCodes, target);
         }
 
         return joinPoint.proceed();
