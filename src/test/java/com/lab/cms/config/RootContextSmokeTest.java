@@ -25,8 +25,10 @@ public class RootContextSmokeTest {
             DataSource dataSource = new DruidDataSource();
             context.registerBean(DataSource.class, () -> dataSource);
             // MyBatis 工厂与 Mapper 扫描：等价于 SpringConfig 中的配置
+            // 注意：SpringConfig.sqlSessionFactory 需要 MyMetaObjectHandler 参数，
+            // 组长于 2026-11-24 显式注册该处理器以修复公共字段填充
             org.apache.ibatis.session.SqlSessionFactory factory =
-                    new SpringConfig().sqlSessionFactory(dataSource);
+                    new SpringConfig().sqlSessionFactory(dataSource, new com.lab.cms.common.MyMetaObjectHandler());
             context.registerBean("sqlSessionFactory", org.apache.ibatis.session.SqlSessionFactory.class,
                     () -> factory);
             org.mybatis.spring.mapper.MapperScannerConfigurer scanner =
