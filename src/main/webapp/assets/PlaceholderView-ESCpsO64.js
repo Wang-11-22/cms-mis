@@ -1,0 +1,1 @@
+import{g as s,w as e,r as t,h as c,o as n,a as _,d as l,t as p,i as d}from"./index-TvElggCj.js";const f={__name:"PlaceholderView",setup(i){const o=c();return(m,u)=>{const a=t("el-empty"),r=t("el-card");return n(),s(r,{shadow:"never"},{header:e(()=>[l(p(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{f as default};
