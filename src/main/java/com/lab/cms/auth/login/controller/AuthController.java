@@ -3,6 +3,7 @@ package com.lab.cms.auth.login.controller;
 import com.lab.cms.auth.login.LoginContext;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.LoginUserVO;
+import com.lab.cms.auth.login.SessionHint;
 import com.lab.cms.auth.login.SessionPolicy;
 import com.lab.cms.auth.login.dto.LoginDTO;
 import com.lab.cms.auth.login.dto.PermissionProfileVO;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 
@@ -94,14 +96,17 @@ public class AuthController {
 
     /**
      * 获取当前登录用户。前端路由守卫进入页面时调用，未登录返回 401。
+     * <p>同时写入会话剩余秒数响应头，供前端判断是否需要提示续期。</p>
      */
     @GetMapping("/me")
-    public Result<LoginUserVO> me(HttpServletRequest request) {
+    public Result<LoginUserVO> me(HttpServletRequest request, HttpServletResponse response) {
         LoginUser loginUser = LoginContext.require(request);
         SysUser user = userMapper.selectById(loginUser.getUserId());
         String lastLogin = user == null || user.getLastLoginTime() == null
                 ? null
                 : user.getLastLoginTime().toString();
+        // 路由守卫每次进页面都会调本接口，是刷新超时提示的最佳时机
+        SessionHint.writeRemainingIfLoggedIn(request, response);
         return Result.ok(LoginUserVO.from(loginUser, lastLogin));
     }
 
