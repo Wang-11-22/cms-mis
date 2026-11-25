@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lab.cms.content.mapper.CmsArticleMapper">
+
+    <resultMap id="ListRowMap" type="com.lab.cms.content.mapper.ArticleListRow">
+        <id     column="id"            property="id"/>
+        <result column="title"         property="title"/>
+        <result column="summary"       property="summary"/>
+        <result column="category_id"   property="categoryId"/>
+        <result column="category_name" property="categoryName"/>
+        <result column="author_id"     property="authorId"/>
+        <result column="author_name"   property="authorName"/>
+        <result column="status"        property="status"/>
+        <result column="view_count"    property="viewCount"/>
+        <result column="publish_time"  property="publishTime"/>
+        <result column="audit_remark"  property="auditRemark"/>
+        <result column="create_time"   property="createTime"/>
+        <result column="update_time"   property="updateTime"/>
+        <result column="version"       property="version"/>
+    </resultMap>
+
+    <!-- 多条件分页检索。
+         要点：
+         1. a.deleted = 0 必须显式写：XML 手写 SQL 不会自动套用 @TableLogic；
+         2. 这里不 join 正文 content，大字段会显著拖慢分页；
+         3. 用 LEFT JOIN：分类或作者被删时文章仍应可查，只是名称显示为空；
+         4. keyword 两端加 % 会失效索引，量级大时建议改全文检索，
+            本项目数据量小（16 篇 Demo），先保证功能与可读性；
+         5. 标签筛选用 EXISTS 而非 JOIN：一篇多标签的文章 JOIN 后会出现多行，
+            分页的 total 会被放大，EXISTS 只判断存在性，不改变行数。 -->
+    <select id="selectPageWithRefs" resultMap="ListRowMap">
+        SELECT a.id,
+               a.title,
+               a.summary,
+               a.category_id,
+               c.name  AS category_name,
+               a.author_id,
+               u.real_name AS author_name,
+               a.status,
+               a.view_count,
+               a.publish_time,
+               a.audit_remark,
+               a.create_time,
+               a.update_time,
+               a.version
+        FROM cms_article a
+                 LEFT JOIN cms_category c ON c.id = a.category_id
+                 LEFT JOIN sys_user u ON u.id = a.author_id
+        <where>
+            a.deleted = 0
+            <if test="status != null">
+                AND a.status = #{status}
+            </if>
+            <if test="categoryIds != null and categoryIds.size() > 0">
+                AND a.category_id IN
+                <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+                    #{cid}
+                </foreach>
+            </if>
+            <if test="authorId != null">
+                AND a.author_id = #{authorId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (a.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR a.summary LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="tagId != null">
+                AND EXISTS (
+                    SELECT 1 FROM cms_article_tag at
+                    WHERE at.article_id = a.id AND at.tag_id = #{tagId}
+                )
+            </if>
+        </where>
+        ORDER BY a.create_time DESC, a.id DESC
+    </select>
+
+    <!-- 批量统计分类下文章数：一次 GROUP BY 取回，避免按分类逐条查询 -->
+    <select id="countByCategoryIds" resultType="java.util.Map">
+        SELECT category_id AS categoryId, COUNT(*) AS articleCount
+        FROM cms_article
+        WHERE deleted = 0
+          AND category_id IN
+        <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+            #{cid}
+        </foreach>
+        GROUP BY category_id
+    </select>
+
+</mapper>
