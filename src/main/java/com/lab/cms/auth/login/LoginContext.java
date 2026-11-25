@@ -30,8 +30,15 @@ public final class LoginContext {
         if (session == null) {
             return null;
         }
-        Object value = session.getAttribute(LoginUser.SESSION_KEY);
-        return value instanceof LoginUser ? (LoginUser) value : null;
+        try {
+            Object value = session.getAttribute(LoginUser.SESSION_KEY);
+            return value instanceof LoginUser ? (LoginUser) value : null;
+        } catch (IllegalStateException ex) {
+            // 会话已被容器失效（空闲超时或并发 logout）。
+            // 容器对失效会话调 getAttribute 会抛 IllegalStateException，
+            // 若不捕获会一路冒泡成 500，把「请重新登录」显示成「系统错误」。
+            return null;
+        }
     }
 
     /**
@@ -56,11 +63,16 @@ public final class LoginContext {
     }
 
     /**
-     * 清除登录状态。
+     * 清除登录状态。会话已失效时静默跳过——清除一个不存在的登录态本就是幂等操作。
      */
     public static void clear(HttpSession session) {
-        if (session != null) {
+        if (session == null) {
+            return;
+        }
+        try {
             session.removeAttribute(LoginUser.SESSION_KEY);
+        } catch (IllegalStateException ex) {
+            // 会话已被容器失效，无需再清除
         }
     }
 }
