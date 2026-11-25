@@ -28,7 +28,8 @@ request.interceptors.response.use(
       ElMessage.error(body.message || '请求失败')
       return Promise.reject(new Error(body.message || '请求失败'))
     }
-    return body
+    // 统一解包：调用方直接拿到 data，不必再判 code
+    return body.data
   },
   (error) => {
     const status = error.response?.status
