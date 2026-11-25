@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lab.cms.content.mapper.CommentMapper">
+
+    <!-- 列名与属性名的映射依赖 MyBatis-Plus 默认的 mapUnderscoreToCamelCase，
+         联表取出的文章标题与评论人字段通过别名对齐到 VO 属性 -->
+
+    <!-- 后台分页：条件全部可选，支持文章 / 状态 / 评论人 / 内容关键词 -->
+    <select id="selectCommentPage" resultType="com.lab.cms.content.comment.entity.CommentVO">
+        SELECT c.id,
+               c.article_id,
+               a.title AS article_title,
+               c.parent_id,
+               c.user_id,
+               u.username,
+               u.real_name,
+               c.content,
+               c.status,
+               c.like_count,
+               c.ip,
+               c.create_time
+        FROM cms_comment c
+                 LEFT JOIN sys_user u ON u.id = c.user_id
+                 LEFT JOIN cms_article a ON a.id = c.article_id
+        <where>
+            <if test="q.articleId != null">AND c.article_id = #{q.articleId}</if>
+            <if test="q.status != null">AND c.status = #{q.status}</if>
+            <if test="q.userId != null">AND c.user_id = #{q.userId}</if>
+            <if test="q.keyword != null and q.keyword != ''">
+                AND c.content LIKE CONCAT('%', #{q.keyword}, '%')
+            </if>
+        </where>
+        ORDER BY c.create_time DESC, c.id DESC
+    </select>
+
+    <!-- 单条详情 -->
+    <select id="selectCommentDetail" resultType="com.lab.cms.content.comment.entity.CommentVO">
+        SELECT c.id,
+               c.article_id,
+               a.title AS article_title,
+               c.parent_id,
+               c.user_id,
+               u.username,
+               u.real_name,
+               c.content,
+               c.status,
+               c.like_count,
+               c.ip,
+               c.create_time
+        FROM cms_comment c
+                 LEFT JOIN sys_user u ON u.id = c.user_id
+                 LEFT JOIN cms_article a ON a.id = c.article_id
+        WHERE c.id = #{id}
+    </select>
+
+    <!-- 前台树形：一次取出该文章全部已通过评论（平铺），组树在 Service 内存完成，避免 N+1 -->
+    <select id="selectApprovedByArticle" resultType="com.lab.cms.content.comment.entity.CommentNodeVO">
+        SELECT c.id,
+               c.article_id,
+               c.parent_id,
+               c.user_id,
+               u.username,
+               u.real_name,
+               c.content,
+               c.like_count,
+               c.create_time
+        FROM cms_comment c
+                 LEFT JOIN sys_user u ON u.id = c.user_id
+        WHERE c.article_id = #{articleId}
+          AND c.status = 1
+        ORDER BY c.create_time ASC, c.id ASC
+    </select>
+
+    <!-- 点赞：原子自增，不做先查后写 -->
+    <update id="increaseLikeCount">
+        UPDATE cms_comment
+        SET like_count = like_count + 1
+        WHERE id = #{id}
+    </update>
+
+    <!-- 文章评论数只统计已通过 -->
+    <select id="countApprovedByArticle" resultType="long">
+        SELECT COUNT(*)
+        FROM cms_comment
+        WHERE article_id = #{articleId}
+          AND status = 1
+    </select>
+
+    <!-- 插入评论前判文章是否存在，避免外键异常变成 500 -->
+    <select id="countArticleById" resultType="int">
+        SELECT COUNT(*)
+        FROM cms_article
+        WHERE id = #{articleId}
+    </select>
+
+    <!-- 递归取自身与全部后代，供级联删除使用（MySQL 8 支持 WITH RECURSIVE） -->
+    <select id="selectSelfAndDescendantIds" resultType="long">
+        WITH RECURSIVE comment_tree AS (SELECT id
+                                        FROM cms_comment
+                                        WHERE id = #{id}
+                                        UNION ALL
+                                        SELECT c.id
+                                        FROM cms_comment c
+                                                 INNER JOIN comment_tree t ON c.parent_id = t.id)
+        SELECT id
+        FROM comment_tree
+    </select>
+
+    <delete id="deleteByIds">
+        DELETE FROM cms_comment
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

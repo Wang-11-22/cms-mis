@@ -28,7 +28,7 @@ const routes = [
       {
         path: 'articles',
         name: 'articles',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/ArticleList.vue'),
         meta: { title: '文章管理', icon: 'Document' }
       },
       {
