@@ -3,6 +3,7 @@ package com.lab.cms.auth.login.controller;
 import com.lab.cms.auth.login.LoginContext;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.LoginUserVO;
+import com.lab.cms.auth.login.SessionPolicy;
 import com.lab.cms.auth.login.dto.LoginDTO;
 import com.lab.cms.auth.login.dto.PermissionProfileVO;
 import com.lab.cms.auth.login.dto.RegisterDTO;
@@ -46,7 +47,7 @@ public class AuthController {
     }
 
     /**
-     * 登录。成功后重建会话（防会话固定攻击），把用户快照写入 HttpSession。
+     * 登录。成功后重建会话（防会话固定攻击），设置空闲超时并写入用户快照。
      */
     @PostMapping("/login")
     public Result<LoginUserVO> login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
@@ -58,8 +59,12 @@ public class AuthController {
             oldSession.invalidate();
         }
         HttpSession session = request.getSession(true);
+        // 会话空闲超时：超过该时长无任何请求，容器自动失效会话，后续请求拿不到登录态
+        session.setMaxInactiveInterval(SessionPolicy.LOGIN_TIMEOUT_SECONDS);
         LoginContext.put(session, loginUser);
 
+        log.info("登录成功并建立会话: username={}, 空闲超时={}分钟",
+                loginUser.getUsername(), SessionPolicy.LOGIN_TIMEOUT_SECONDS / 60);
         return Result.ok(LoginUserVO.from(loginUser, null));
     }
 
