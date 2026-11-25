@@ -21,18 +21,22 @@ public interface CmsArticleMapper extends BaseMapper<CmsArticle> {
      * <p>注意：SQL 中已显式过滤 deleted = 0——XML 里手写的 SQL
      * 不会自动套用 @TableLogic，必须自己加，否则会查出已删文章。</p>
      *
-     * @param page      分页参数
-     * @param status    文章状态，null 不限
-     * @param categoryId 分类 ID（含子分类由 Service 展开后传入），null 不限
-     * @param authorId  作者 ID，null 不限
-     * @param keyword   标题/摘要模糊词，null 不限
+     * @param page        分页参数
+     * @param status      文章状态，null 不限
+     * @param categoryIds 分类 ID 列表，null 或空表示不限。
+     *                    <p>用列表而非单个 ID：按父分类筛选时要把整棵子树展开，
+     *                    只传父 ID 会漏掉子分类下的文章。Service 负责展开。</p>
+     * @param authorId    作者 ID，null 不限
+     * @param keyword     标题/摘要模糊词，null 不限
+     * @param tagId       标签 ID，null 不限
      * @return 分页结果，每行附带分类名与作者名
      */
     IPage<ArticleListRow> selectPageWithRefs(IPage<ArticleListRow> page,
                                              @Param("status") Integer status,
-                                             @Param("categoryId") Long categoryId,
+                                             @Param("categoryIds") List<Long> categoryIds,
                                              @Param("authorId") Long authorId,
-                                             @Param("keyword") String keyword);
+                                             @Param("keyword") String keyword,
+                                             @Param("tagId") Long tagId);
 
     /**
      * 按作者统计文章数，用于用户管理页展示。

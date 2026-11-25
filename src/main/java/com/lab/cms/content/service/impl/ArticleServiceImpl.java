@@ -60,15 +60,26 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public IPage<ArticleListRow> page(int pageNo, int pageSize, Integer status,
                                       Long categoryId, Long authorId, String keyword) {
+        // 暂时不带标签筛选，保持与旧签名兼容；带标签的版本见 pageWithTag
+        return page(pageNo, pageSize, status, categoryId, authorId, keyword, null);
+    }
+
+    @Override
+    public IPage<ArticleListRow> page(int pageNo, int pageSize, Integer status,
+                                      Long categoryId, Long authorId, String keyword, Long tagId) {
         int safePageNo = Math.max(pageNo, 1);
         int safeSize = Math.min(Math.max(pageSize, 1), MAX_PAGE_SIZE);
 
-        // 说明：按父分类筛选时，理想行为是包含其所有子分类的文章。
-        // 当前 XML 只接受单个 categoryId，改用 IN 需要新增 Mapper 方法，
-        // 属「分页多条件检索」任务（D4）范围，此处先按分类直属文章筛选。
+        // 按父分类筛选时展开整棵子树：只传父 ID 会漏掉子分类下的文章。
+        // 例如点「新闻中心」应同时看到「公司新闻」「行业动态」下的内容。
+        List<Long> categoryIds = null;
+        if (categoryId != null) {
+            categoryIds = categoryMapper.selectSelfAndDescendantIds(categoryId);
+        }
+
         Page<ArticleListRow> page = new Page<>(safePageNo, safeSize);
-        return articleMapper.selectPageWithRefs(page, status, categoryId, authorId,
-                emptyToNull(keyword));
+        return articleMapper.selectPageWithRefs(page, status, categoryIds, authorId,
+                emptyToNull(keyword), tagId);
     }
 
     @Override

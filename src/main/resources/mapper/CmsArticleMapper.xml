@@ -26,7 +26,9 @@
          2. 这里不 join 正文 content，大字段会显著拖慢分页；
          3. 用 LEFT JOIN：分类或作者被删时文章仍应可查，只是名称显示为空；
          4. keyword 两端加 % 会失效索引，量级大时建议改全文检索，
-            本项目数据量小（16 篇 Demo），先保证功能与可读性。 -->
+            本项目数据量小（16 篇 Demo），先保证功能与可读性；
+         5. 标签筛选用 EXISTS 而非 JOIN：一篇多标签的文章 JOIN 后会出现多行，
+            分页的 total 会被放大，EXISTS 只判断存在性，不改变行数。 -->
     <select id="selectPageWithRefs" resultMap="ListRowMap">
         SELECT a.id,
                a.title,
@@ -50,8 +52,11 @@
             <if test="status != null">
                 AND a.status = #{status}
             </if>
-            <if test="categoryId != null">
-                AND a.category_id = #{categoryId}
+            <if test="categoryIds != null and categoryIds.size() > 0">
+                AND a.category_id IN
+                <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">
+                    #{cid}
+                </foreach>
             </if>
             <if test="authorId != null">
                 AND a.author_id = #{authorId}
@@ -59,6 +64,12 @@
             <if test="keyword != null and keyword != ''">
                 AND (a.title LIKE CONCAT('%', #{keyword}, '%')
                      OR a.summary LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="tagId != null">
+                AND EXISTS (
+                    SELECT 1 FROM cms_article_tag at
+                    WHERE at.article_id = a.id AND at.tag_id = #{tagId}
+                )
             </if>
         </where>
         ORDER BY a.create_time DESC, a.id DESC
