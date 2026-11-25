@@ -52,7 +52,14 @@ public class ArticleController {
         this.tagService = tagService;
     }
 
-    /** 分页多条件检索 */
+    /**
+     * 分页多条件检索。
+     * <p>所有条件可组合、可省略。示例：
+     * {@code /api/content/articles?status=2&categoryId=1&tagId=3&keyword=审核}</p>
+     *
+     * @param categoryId 分类 ID；传父分类时会自动包含其全部子分类下的文章
+     * @param tagId      标签 ID，用于「按标签筛选」
+     */
     @GetMapping
     public Result<PageResult<ArticleListRow>> page(
             @RequestParam(value = "pageNo", required = false, defaultValue = "1") int pageNo,
@@ -60,10 +67,11 @@ public class ArticleController {
             @RequestParam(value = "status", required = false) Integer status,
             @RequestParam(value = "categoryId", required = false) Long categoryId,
             @RequestParam(value = "authorId", required = false) Long authorId,
-            @RequestParam(value = "keyword", required = false) String keyword) {
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "tagId", required = false) Long tagId) {
 
         return Result.ok(PageResult.of(
-                articleService.page(pageNo, pageSize, status, categoryId, authorId, keyword)));
+                articleService.page(pageNo, pageSize, status, categoryId, authorId, keyword, tagId)));
     }
 
     /** 文章详情 */

@@ -11,7 +11,7 @@ import com.lab.cms.content.mapper.ArticleListRow;
 public interface ArticleService {
 
     /**
-     * 多条件分页检索。
+     * 多条件分页检索（不带标签筛选）。
      *
      * @param pageNo     页码，从 1 开始
      * @param pageSize   每页条数
@@ -22,6 +22,14 @@ public interface ArticleService {
      */
     IPage<ArticleListRow> page(int pageNo, int pageSize, Integer status,
                                Long categoryId, Long authorId, String keyword);
+
+    /**
+     * 多条件分页检索（含标签筛选）。
+     *
+     * @param tagId 标签 ID，null 不限
+     */
+    IPage<ArticleListRow> page(int pageNo, int pageSize, Integer status,
+                               Long categoryId, Long authorId, String keyword, Long tagId);
 
     /**
      * 文章详情，含分类名、作者名与标签。

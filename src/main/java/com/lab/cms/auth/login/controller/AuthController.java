@@ -3,6 +3,8 @@ package com.lab.cms.auth.login.controller;
 import com.lab.cms.auth.login.LoginContext;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.LoginUserVO;
+import com.lab.cms.auth.login.SessionHint;
+import com.lab.cms.auth.login.SessionPolicy;
 import com.lab.cms.auth.login.dto.LoginDTO;
 import com.lab.cms.auth.login.dto.PermissionProfileVO;
 import com.lab.cms.auth.login.dto.RegisterDTO;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import javax.validation.Valid;
 
@@ -46,7 +49,7 @@ public class AuthController {
     }
 
     /**
-     * 登录。成功后重建会话（防会话固定攻击），把用户快照写入 HttpSession。
+     * 登录。成功后重建会话（防会话固定攻击），设置空闲超时并写入用户快照。
      */
     @PostMapping("/login")
     public Result<LoginUserVO> login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
@@ -58,8 +61,12 @@ public class AuthController {
             oldSession.invalidate();
         }
         HttpSession session = request.getSession(true);
+        // 会话空闲超时：超过该时长无任何请求，容器自动失效会话，后续请求拿不到登录态
+        session.setMaxInactiveInterval(SessionPolicy.LOGIN_TIMEOUT_SECONDS);
         LoginContext.put(session, loginUser);
 
+        log.info("登录成功并建立会话: username={}, 空闲超时={}分钟",
+                loginUser.getUsername(), SessionPolicy.LOGIN_TIMEOUT_SECONDS / 60);
         return Result.ok(LoginUserVO.from(loginUser, null));
     }
 
@@ -89,14 +96,17 @@ public class AuthController {
 
     /**
      * 获取当前登录用户。前端路由守卫进入页面时调用，未登录返回 401。
+     * <p>同时写入会话剩余秒数响应头，供前端判断是否需要提示续期。</p>
      */
     @GetMapping("/me")
-    public Result<LoginUserVO> me(HttpServletRequest request) {
+    public Result<LoginUserVO> me(HttpServletRequest request, HttpServletResponse response) {
         LoginUser loginUser = LoginContext.require(request);
         SysUser user = userMapper.selectById(loginUser.getUserId());
         String lastLogin = user == null || user.getLastLoginTime() == null
                 ? null
                 : user.getLastLoginTime().toString();
+        // 路由守卫每次进页面都会调本接口，是刷新超时提示的最佳时机
+        SessionHint.writeRemainingIfLoggedIn(request, response);
         return Result.ok(LoginUserVO.from(loginUser, lastLogin));
     }
 
