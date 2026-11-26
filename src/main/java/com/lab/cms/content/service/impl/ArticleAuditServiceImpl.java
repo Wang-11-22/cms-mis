@@ -58,17 +58,9 @@ public class ArticleAuditServiceImpl implements ArticleAuditService {
 
     /**
      * 补齐动作与状态的中文描述。
-     * <p>在 Java 侧补而不是 SQL 侧 CASE WHEN：状态映射只有一处定义，
-     * 否则 XML 与 ArticleStatusMachine 会各维护一份、迟早不一致。</p>
+     * <p>具体映射逻辑在 {@link AuditRecordPresenter}，见那里的注释说明为何在 Java 侧补全。</p>
      */
     private void fillTexts(List<AuditRecordRow> rows) {
-        if (rows == null || rows.isEmpty()) {
-            return;
-        }
-        for (AuditRecordRow row : rows) {
-            row.setActionText(CmsArticleAudit.actionText(row.getAction()));
-            row.setFromStatusText(ArticleStatusMachine.statusText(row.getFromStatus()));
-            row.setToStatusText(ArticleStatusMachine.statusText(row.getToStatus()));
-        }
+        AuditRecordPresenter.fillTexts(rows);
     }
 }
