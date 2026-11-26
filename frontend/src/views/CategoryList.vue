@@ -22,6 +22,11 @@
           <el-form-item>
             <el-checkbox v-model="onlyEnabled" @change="loadCategories">只看启用</el-checkbox>
           </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :icon="Plus" @click="openCreateCategory(null)">
+              新增根分类
+            </el-button>
+          </el-form-item>
         </el-form>
 
         <el-table
@@ -48,6 +53,13 @@
           </el-table-column>
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="210" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openCreateCategory(row)">加子类</el-button>
+              <el-button link type="primary" @click="openEditCategory(row)">编辑</el-button>
+              <el-button link type="danger" @click="onDeleteCategory(row)">删除</el-button>
+            </template>
           </el-table-column>
 
           <template #empty>
@@ -90,20 +102,84 @@
         </el-table>
       </el-tab-pane>
     </el-tabs>
+
+    <!-- ================= 分类弹窗 ================= -->
+    <el-dialog
+      v-model="catDialogVisible"
+      :title="catForm.id ? '编辑分类' : '新增分类'"
+      width="520px"
+      destroy-on-close
+    >
+      <el-form ref="catFormRef" :model="catForm" :rules="catRules" label-width="90px">
+        <el-form-item label="上级分类" prop="parentId">
+          <el-tree-select
+            v-model="catForm.parentId"
+            :data="parentOptions"
+            :props="{ label: 'name', children: 'children' }"
+            node-key="id"
+            check-strictly
+            :render-after-expand="false"
+            default-expand-all
+            placeholder="不选则作为根分类"
+            clearable
+            style="width: 100%"
+          />
+        </el-form-item>
+
+        <el-form-item label="分类名称" prop="name">
+          <el-input v-model="catForm.name" maxlength="64" show-word-limit placeholder="如：技术资讯" />
+        </el-form-item>
+
+        <el-form-item label="分类编码" prop="code">
+          <el-input
+            v-model="catForm.code"
+            maxlength="64"
+            placeholder="小写字母、数字与连字符，如 tech-news"
+          />
+        </el-form-item>
+
+        <el-form-item label="排序" prop="sort">
+          <el-input-number v-model="catForm.sort" :min="0" :max="9999" controls-position="right" />
+          <span class="hint inline">数字越小越靠前</span>
+        </el-form-item>
+
+        <el-form-item label="状态" prop="status">
+          <el-radio-group v-model="catForm.status">
+            <el-radio :value="1">启用</el-radio>
+            <el-radio :value="0">停用</el-radio>
+          </el-radio-group>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="catDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="catSubmitting" @click="submitCategory">保存</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { Refresh } from '@element-plus/icons-vue'
-import { getCategoryTree } from '@/api/category'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Refresh } from '@element-plus/icons-vue'
+import {
+  createCategory,
+  deleteCategory,
+  getCategoryTree,
+  updateCategory
+} from '@/api/category'
 import { listTags } from '@/api/tag'
 
 /**
- * 分类与标签管理页（第一步：只读展示）。
+ * 分类与标签管理页。
  * 分类用后端已组装好的树（CategoryTreeVO.children）直接渲染 el-table 树形行；
  * 标签是扁平列表，按 useCount 降序。
+ * 分类的写操作要求 category:manage 权限，无权限时由 request.js 拦截器统一提示 403。
  */
+
+/** 与后端 CategorySaveDTO.code 的校验正则保持一致 */
+const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 const activeTab = ref('category')
 
@@ -114,6 +190,28 @@ const categoryKeyword = ref('')
 const onlyEnabled = ref(false)
 /** 改变 key 强制 el-table 重新挂载，使 default-expand-all 在刷新后仍然生效 */
 const categoryTableKey = ref(0)
+
+const catDialogVisible = ref(false)
+const catSubmitting = ref(false)
+const catFormRef = ref()
+const catForm = reactive({ id: null, parentId: null, name: '', code: '', sort: 0, status: 1 })
+
+const catRules = {
+  name: [{ required: true, message: '分类名称不能为空', trigger: 'blur' }],
+  code: [
+    { required: true, message: '分类编码不能为空', trigger: 'blur' },
+    {
+      validator: (_rule, value, callback) => {
+        if (!value) return callback()
+        if (!CODE_PATTERN.test(value)) {
+          return callback(new Error('只能用小写字母、数字与连字符，且以字母或数字开头'))
+        }
+        callback()
+      },
+      trigger: 'blur'
+    }
+  ]
+}
 
 // ---------------- 标签状态 ----------------
 const tagLoading = ref(false)
@@ -156,6 +254,94 @@ function filterTree(nodes, kw) {
 const filteredCategories = computed(() =>
   filterTree(categoryTree.value, (categoryKeyword.value || '').trim().toLowerCase())
 )
+
+/** 编辑分类时的上级选项：排除自己与自己的后代，否则会被后端判定为环 */
+function pruneSubtree(nodes, excludeId) {
+  const result = []
+  for (const node of nodes || []) {
+    if (node.id === excludeId) continue
+    result.push({ ...node, children: pruneSubtree(node.children, excludeId) })
+  }
+  return result
+}
+
+const parentOptions = computed(() => pruneSubtree(categoryTree.value, catForm.id))
+
+function resetCatForm() {
+  catForm.id = null
+  catForm.parentId = null
+  catForm.name = ''
+  catForm.code = ''
+  catForm.sort = 0
+  catForm.status = 1
+  catFormRef.value?.clearValidate()
+}
+
+function openCreateCategory(parentRow) {
+  resetCatForm()
+  catForm.parentId = parentRow ? parentRow.id : null
+  catDialogVisible.value = true
+}
+
+function openEditCategory(row) {
+  resetCatForm()
+  catForm.id = row.id
+  catForm.parentId = row.parentId && row.parentId !== 0 ? row.parentId : null
+  catForm.name = row.name
+  catForm.code = row.code
+  catForm.sort = row.sort ?? 0
+  catForm.status = row.status ?? 1
+  catDialogVisible.value = true
+}
+
+async function submitCategory() {
+  const valid = await catFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  // parentId 为空表示根分类，后端约定用 0
+  const payload = {
+    parentId: catForm.parentId ?? 0,
+    name: catForm.name.trim(),
+    code: catForm.code.trim(),
+    sort: catForm.sort,
+    status: catForm.status
+  }
+
+  catSubmitting.value = true
+  try {
+    if (catForm.id) {
+      await updateCategory(catForm.id, payload)
+      ElMessage.success('分类已更新')
+    } else {
+      await createCategory(payload)
+      ElMessage.success('分类已新增')
+    }
+    catDialogVisible.value = false
+    await loadCategories()
+  } catch {
+    // 编码重复、父子成环等错误已由拦截器弹出后端 message
+  } finally {
+    catSubmitting.value = false
+  }
+}
+
+async function onDeleteCategory(row) {
+  const tip = (row.children?.length)
+    ? `分类「${row.name}」下还有子分类，后端会拒绝删除。仍要继续吗？`
+    : `确定删除分类「${row.name}」吗？分类下有文章时后端会拒绝。`
+  try {
+    await ElMessageBox.confirm(tip, '删除确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await deleteCategory(row.id)
+    ElMessage.success('分类已删除')
+    await loadCategories()
+  } catch {
+    // 409 冲突的说明由拦截器展示
+  }
+}
 
 // ---------------- 标签：加载 ----------------
 
@@ -217,5 +403,8 @@ onMounted(() => {
 .hint {
   color: #909399;
   font-size: 13px;
+}
+.hint.inline {
+  margin-left: 10px;
 }
 </style>
