@@ -10,8 +10,11 @@ import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.dto.ArticleDetailVO;
 import com.lab.cms.content.dto.ArticleSaveDTO;
+import com.lab.cms.content.dto.AuditRequest;
 import com.lab.cms.content.entity.CmsTag;
 import com.lab.cms.content.mapper.ArticleListRow;
+import com.lab.cms.content.mapper.AuditRecordRow;
+import com.lab.cms.content.service.ArticleAuditService;
 import com.lab.cms.content.service.ArticleService;
 import com.lab.cms.content.service.TagService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -46,10 +49,14 @@ public class ArticleController {
 
     private final ArticleService articleService;
     private final TagService tagService;
+    private final ArticleAuditService articleAuditService;
 
-    public ArticleController(ArticleService articleService, TagService tagService) {
+    public ArticleController(ArticleService articleService,
+                             TagService tagService,
+                             ArticleAuditService articleAuditService) {
         this.articleService = articleService;
         this.tagService = tagService;
+        this.articleAuditService = articleAuditService;
     }
 
     /**
@@ -115,20 +122,52 @@ public class ArticleController {
         return Result.ok();
     }
 
-    /** 审核通过：待审 → 已发布 */
+    /**
+     * 审核通过：待审 → 已发布。
+     * <p>审核意见可选，会写入审核历史。</p>
+     */
     @PostMapping("/{id}/approve")
     @RequirePermission(PermConstants.ARTICLE_AUDIT)
-    public Result<Void> approve(@PathVariable Long id, HttpServletRequest request) {
-        articleService.publish(id, currentUserId(request));
+    public Result<Void> approve(@PathVariable Long id,
+                                @RequestBody(required = false) AuditRequest body,
+                                HttpServletRequest request) {
+        articleService.publish(id, currentUserId(request),
+                body == null ? null : body.getRemark());
+        return Result.ok();
+    }
+
+    /**
+     * 审核驳回：待审 → 草稿。
+     * <p>必须填写驳回意见——历史里只有「驳回了」而没说原因，作者无从修改。</p>
+     */
+    @PostMapping("/{id}/reject")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
+    public Result<Void> reject(@PathVariable Long id,
+                               @RequestBody(required = false) AuditRequest body,
+                               HttpServletRequest request) {
+        String remark = body == null ? null : body.getRemark();
+        articleService.reject(id, currentUserId(request), remark);
         return Result.ok();
     }
 
     /** 下架：已发布 → 已下架 */
     @PostMapping("/{id}/offline")
     @RequirePermission(PermConstants.ARTICLE_PUBLISH)
-    public Result<Void> offline(@PathVariable Long id, HttpServletRequest request) {
-        articleService.offline(id, currentUserId(request));
+    public Result<Void> offline(@PathVariable Long id,
+                                @RequestBody(required = false) AuditRequest body,
+                                HttpServletRequest request) {
+        articleService.offline(id, currentUserId(request),
+                body == null ? null : body.getRemark());
         return Result.ok();
+    }
+
+    /**
+     * 查询某文章的审核轨迹，按时间正序。
+     * <p>用于文章详情页的「审核记录」标签页，展示从提交到发布的完整时间线。</p>
+     */
+    @GetMapping("/{id}/audits")
+    public Result<List<AuditRecordRow>> auditTimeline(@PathVariable Long id) {
+        return Result.ok(articleAuditService.timelineOfArticle(id));
     }
 
     /**
