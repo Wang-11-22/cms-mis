@@ -13,6 +13,8 @@ import com.lab.cms.content.dto.ArticleSaveDTO;
 import com.lab.cms.content.dto.AuditRequest;
 import com.lab.cms.content.entity.CmsTag;
 import com.lab.cms.content.mapper.ArticleListRow;
+import com.lab.cms.content.mapper.AuditRecordRow;
+import com.lab.cms.content.service.ArticleAuditService;
 import com.lab.cms.content.service.ArticleService;
 import com.lab.cms.content.service.TagService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,10 +49,14 @@ public class ArticleController {
 
     private final ArticleService articleService;
     private final TagService tagService;
+    private final ArticleAuditService articleAuditService;
 
-    public ArticleController(ArticleService articleService, TagService tagService) {
+    public ArticleController(ArticleService articleService,
+                             TagService tagService,
+                             ArticleAuditService articleAuditService) {
         this.articleService = articleService;
         this.tagService = tagService;
+        this.articleAuditService = articleAuditService;
     }
 
     /**
@@ -153,6 +159,15 @@ public class ArticleController {
         articleService.offline(id, currentUserId(request),
                 body == null ? null : body.getRemark());
         return Result.ok();
+    }
+
+    /**
+     * 查询某文章的审核轨迹，按时间正序。
+     * <p>用于文章详情页的「审核记录」标签页，展示从提交到发布的完整时间线。</p>
+     */
+    @GetMapping("/{id}/audits")
+    public Result<List<AuditRecordRow>> auditTimeline(@PathVariable Long id) {
+        return Result.ok(articleAuditService.timelineOfArticle(id));
     }
 
     /**
