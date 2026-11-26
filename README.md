@@ -94,6 +94,35 @@ mvn clean package
 
 产物：`target/cms-mis.war`。
 
+### 前端构建
+
+前端产物直接输出到 `src/main/webapp`，随 war 一起打包，不需要单独拷贝：
+
+```bash
+cd frontend
+npm install          # 首次
+npm run build        # 先清空 assets 再构建
+```
+
+开发调试用 `npm run dev`（端口 5173，`/api` 代理到 8080），改代码热更新。
+
+## 演示账号
+
+数据库初始化后可直接登录（密码为明文，库中存 SHA-256(salt+明文)）：
+
+| 账号 | 密码 | 角色 | 可见菜单 |
+|---|---|---|---|
+| admin | admin123 | 管理员 | 工作台、文章管理、分类与标签、审核管理、用户管理、日志管理 |
+| editor | editor123 | 编辑 | 工作台、文章管理、分类与标签 |
+| auditor | audit123 | 审核员 | 工作台、审核管理、日志管理 |
+
+## 登录与权限
+
+- 登录态存服务端 `HttpSession`，前端只用 `localStorage` 保存姓名、角色与权限码用于展示
+- 后端 `LoginInterceptor` 拦截 `/api/**`，未登录返回 `{"code":401,...}`；登录、注册、健康检查放行
+- 接口级权限由 `@RequirePermission` + AOP 切面校验；菜单与按钮为展示控制，不是安全边界
+- 前端路由守卫在 `router/index.js` 的 `AUTH_ENABLED`；越权访问会被拦回工作台
+
 ## 部署（Tomcat 9）
 
 本项目统一按**根上下文 `/`** 部署，访问路径为 `http://localhost:8080/`。
