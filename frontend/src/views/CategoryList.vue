@@ -7,7 +7,7 @@
       </div>
     </template>
 
-    <el-tabs v-model="activeTab">
+    <el-tabs v-model="activeTab" @tab-change="onTabChange">
       <!-- ================= 分类 ================= -->
       <el-tab-pane label="分类管理" name="category">
         <el-form :inline="true" class="filter-bar" @submit.prevent>
@@ -72,6 +72,9 @@
       <el-tab-pane label="标签管理" name="tag">
         <el-form :inline="true" class="filter-bar" @submit.prevent>
           <el-form-item>
+            <el-button type="primary" :icon="Plus" @click="openCreateTag">新增标签</el-button>
+          </el-form-item>
+          <el-form-item>
             <span class="hint">标签按被引用次数降序排列；仍被文章引用的标签不能删除。</span>
           </el-form-item>
         </el-form>
@@ -94,6 +97,12 @@
           </el-table-column>
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" align="center" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openEditTag(row)">编辑</el-button>
+              <el-button link type="danger" @click="onDeleteTag(row)">删除</el-button>
+            </template>
           </el-table-column>
 
           <template #empty>
@@ -156,6 +165,45 @@
         <el-button type="primary" :loading="catSubmitting" @click="submitCategory">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- ================= 标签弹窗 ================= -->
+    <el-dialog
+      v-model="tagDialogVisible"
+      :title="tagForm.id ? '编辑标签' : '新增标签'"
+      width="480px"
+      destroy-on-close
+    >
+      <el-form ref="tagFormRef" :model="tagForm" :rules="tagRules" label-width="80px">
+        <el-form-item label="标签名" prop="name">
+          <el-input v-model="tagForm.name" maxlength="32" show-word-limit placeholder="如：Spring" />
+        </el-form-item>
+
+        <el-form-item label="颜色" prop="color">
+          <el-color-picker v-model="tagForm.color" :predefine="PRESET_COLORS" />
+          <el-button link type="primary" class="clear-color" @click="tagForm.color = '#409EFF'">
+            恢复默认
+          </el-button>
+        </el-form-item>
+
+        <el-form-item label="状态" prop="status">
+          <el-radio-group v-model="tagForm.status">
+            <el-radio :value="1">启用</el-radio>
+            <el-radio :value="0">停用</el-radio>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item label="预览">
+          <el-tag :color="tagForm.color || undefined" :style="tagStyle(tagForm.color)" effect="dark">
+            {{ tagForm.name || '标签预览' }}
+          </el-tag>
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="tagDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="tagSubmitting" @click="submitTag">保存</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
@@ -169,17 +217,20 @@ import {
   getCategoryTree,
   updateCategory
 } from '@/api/category'
-import { listTags } from '@/api/tag'
+import { createTag, deleteTag, listTags, updateTag } from '@/api/tag'
 
 /**
  * 分类与标签管理页。
  * 分类用后端已组装好的树（CategoryTreeVO.children）直接渲染 el-table 树形行；
  * 标签是扁平列表，按 useCount 降序。
- * 分类的写操作要求 category:manage 权限，无权限时由 request.js 拦截器统一提示 403。
+ * 两者的写操作都要求 category:manage 权限，无权限时由 request.js 拦截器统一提示 403。
  */
 
 /** 与后端 CategorySaveDTO.code 的校验正则保持一致 */
 const CODE_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
+
+/** 标签颜色预设，覆盖 Element Plus 常用主题色 */
+const PRESET_COLORS = ['#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399', '#8E44AD', '#16A085']
 
 const activeTab = ref('category')
 
@@ -216,6 +267,15 @@ const catRules = {
 // ---------------- 标签状态 ----------------
 const tagLoading = ref(false)
 const tagRows = ref([])
+
+const tagDialogVisible = ref(false)
+const tagSubmitting = ref(false)
+const tagFormRef = ref()
+const tagForm = reactive({ id: null, name: '', color: '#409EFF', status: 1 })
+
+const tagRules = {
+  name: [{ required: true, message: '标签名不能为空', trigger: 'blur' }]
+}
 
 // ---------------- 分类：加载与筛选 ----------------
 
@@ -343,7 +403,7 @@ async function onDeleteCategory(row) {
   }
 }
 
-// ---------------- 标签：加载 ----------------
+// ---------------- 标签：加载与增删改 ----------------
 
 async function loadTags() {
   tagLoading.value = true
@@ -353,6 +413,76 @@ async function loadTags() {
     tagRows.value = []
   } finally {
     tagLoading.value = false
+  }
+}
+
+function resetTagForm() {
+  tagForm.id = null
+  tagForm.name = ''
+  tagForm.color = '#409EFF'
+  tagForm.status = 1
+  tagFormRef.value?.clearValidate()
+}
+
+function openCreateTag() {
+  resetTagForm()
+  tagDialogVisible.value = true
+}
+
+function openEditTag(row) {
+  resetTagForm()
+  tagForm.id = row.id
+  tagForm.name = row.name
+  tagForm.color = row.color || '#409EFF'
+  tagForm.status = row.status ?? 1
+  tagDialogVisible.value = true
+}
+
+async function submitTag() {
+  const valid = await tagFormRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  // 后端 TagSaveDTO.color 允许空串，但显式传空更安全（Pattern 只接受 $ 或 #RRGGBB）
+  const payload = {
+    name: tagForm.name.trim(),
+    color: tagForm.color || '',
+    status: tagForm.status
+  }
+
+  tagSubmitting.value = true
+  try {
+    if (tagForm.id) {
+      await updateTag(tagForm.id, payload)
+      ElMessage.success('标签已更新')
+    } else {
+      await createTag(payload)
+      ElMessage.success('标签已新增')
+    }
+    tagDialogVisible.value = false
+    await loadTags()
+  } catch {
+    // 重名等冲突由拦截器提示
+  } finally {
+    tagSubmitting.value = false
+  }
+}
+
+async function onDeleteTag(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确定删除标签「${row.name}」吗？仍被文章引用时后端会拒绝。`,
+      '删除确认',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await deleteTag(row.id)
+    ElMessage.success('标签已删除')
+    await loadTags()
+  } catch {
+    // 409 冲突的说明由拦截器展示
   }
 }
 
@@ -367,6 +497,12 @@ function tagStyle(color) {
 function formatTime(value) {
   if (!value) return '—'
   return String(value).replace('T', ' ').slice(0, 19)
+}
+
+function onTabChange(name) {
+  if (name === 'tag' && !tagRows.value.length) {
+    loadTags()
+  }
 }
 
 function onRefresh() {
@@ -405,6 +541,9 @@ onMounted(() => {
   font-size: 13px;
 }
 .hint.inline {
+  margin-left: 10px;
+}
+.clear-color {
   margin-left: 10px;
 }
 </style>
