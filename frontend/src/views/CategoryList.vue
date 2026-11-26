@@ -71,6 +71,20 @@
       <!-- ================= 标签 ================= -->
       <el-tab-pane label="标签管理" name="tag">
         <el-form :inline="true" class="filter-bar" @submit.prevent>
+          <el-form-item label="关键词">
+            <el-input
+              v-model="tagKeyword"
+              placeholder="标签名"
+              clearable
+              style="width: 180px"
+            />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="tagStatus" placeholder="全部" clearable style="width: 120px">
+              <el-option label="启用" :value="1" />
+              <el-option label="停用" :value="0" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :icon="Plus" @click="openCreateTag">新增标签</el-button>
           </el-form-item>
@@ -79,7 +93,7 @@
           </el-form-item>
         </el-form>
 
-        <el-table v-loading="tagLoading" :data="tagRows" border stripe style="width: 100%">
+        <el-table v-loading="tagLoading" :data="filteredTags" border stripe style="width: 100%">
           <el-table-column label="标签名" min-width="200">
             <template #default="{ row }">
               <el-tag :color="row.color || undefined" :style="tagStyle(row.color)" effect="dark" size="small">
@@ -267,6 +281,9 @@ const catRules = {
 // ---------------- 标签状态 ----------------
 const tagLoading = ref(false)
 const tagRows = ref([])
+const tagKeyword = ref('')
+/** null 表示全部；状态筛选在前端做，因为后端 list 接口只支持 onlyEnabled */
+const tagStatus = ref(null)
 
 const tagDialogVisible = ref(false)
 const tagSubmitting = ref(false)
@@ -416,6 +433,16 @@ async function loadTags() {
   }
 }
 
+/** 标签关键词与状态都在前端过滤，避免为筛选项新增后端参数 */
+const filteredTags = computed(() => {
+  const kw = (tagKeyword.value || '').trim().toLowerCase()
+  return tagRows.value.filter((t) => {
+    const hitName = !kw || (t.name || '').toLowerCase().includes(kw)
+    const hitStatus = tagStatus.value === null || t.status === tagStatus.value
+    return hitName && hitStatus
+  })
+})
+
 function resetTagForm() {
   tagForm.id = null
   tagForm.name = ''
@@ -507,6 +534,8 @@ function onTabChange(name) {
 
 function onRefresh() {
   categoryKeyword.value = ''
+  tagKeyword.value = ''
+  tagStatus.value = null
   if (activeTab.value === 'category') {
     loadCategories()
   } else {
