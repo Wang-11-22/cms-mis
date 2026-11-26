@@ -10,6 +10,7 @@ import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.dto.ArticleDetailVO;
 import com.lab.cms.content.dto.ArticleSaveDTO;
+import com.lab.cms.content.dto.AuditRequest;
 import com.lab.cms.content.entity.CmsTag;
 import com.lab.cms.content.mapper.ArticleListRow;
 import com.lab.cms.content.service.ArticleService;
@@ -115,19 +116,42 @@ public class ArticleController {
         return Result.ok();
     }
 
-    /** 审核通过：待审 → 已发布 */
+    /**
+     * 审核通过：待审 → 已发布。
+     * <p>审核意见可选，会写入审核历史。</p>
+     */
     @PostMapping("/{id}/approve")
     @RequirePermission(PermConstants.ARTICLE_AUDIT)
-    public Result<Void> approve(@PathVariable Long id, HttpServletRequest request) {
-        articleService.publish(id, currentUserId(request));
+    public Result<Void> approve(@PathVariable Long id,
+                                @RequestBody(required = false) AuditRequest body,
+                                HttpServletRequest request) {
+        articleService.publish(id, currentUserId(request),
+                body == null ? null : body.getRemark());
+        return Result.ok();
+    }
+
+    /**
+     * 审核驳回：待审 → 草稿。
+     * <p>必须填写驳回意见——历史里只有「驳回了」而没说原因，作者无从修改。</p>
+     */
+    @PostMapping("/{id}/reject")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
+    public Result<Void> reject(@PathVariable Long id,
+                               @RequestBody(required = false) AuditRequest body,
+                               HttpServletRequest request) {
+        String remark = body == null ? null : body.getRemark();
+        articleService.reject(id, currentUserId(request), remark);
         return Result.ok();
     }
 
     /** 下架：已发布 → 已下架 */
     @PostMapping("/{id}/offline")
     @RequirePermission(PermConstants.ARTICLE_PUBLISH)
-    public Result<Void> offline(@PathVariable Long id, HttpServletRequest request) {
-        articleService.offline(id, currentUserId(request));
+    public Result<Void> offline(@PathVariable Long id,
+                                @RequestBody(required = false) AuditRequest body,
+                                HttpServletRequest request) {
+        articleService.offline(id, currentUserId(request),
+                body == null ? null : body.getRemark());
         return Result.ok();
     }
 

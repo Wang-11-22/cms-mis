@@ -74,14 +74,25 @@ public interface ArticleService {
     /**
      * 把文章状态置为已发布（审核通过或编辑直接发布）。
      *
+     * @param remark 审核意见，写入审核历史；可为空
      * @throws com.lab.cms.common.BusinessException 当前状态不允许该迁移时抛 409
      */
-    void publish(Long id, Long operatorId);
+    void publish(Long id, Long operatorId, String remark);
 
     /**
      * 下架：已发布 → 已下架。
+     *
+     * @param remark 下架原因，写入审核历史；可为空
      */
-    void offline(Long id, Long operatorId);
+    void offline(Long id, Long operatorId, String remark);
+
+    /**
+     * 审核驳回：待审 → 草稿。
+     *
+     * @param remark 驳回意见，必填——历史里只有「驳回了」而没说原因，作者无从修改
+     * @throws com.lab.cms.common.BusinessException 当前状态不允许、或意见为空时抛业务异常
+     */
+    void reject(Long id, Long operatorId, String remark);
 
     /**
      * 整体重设某文章的标签集合。
