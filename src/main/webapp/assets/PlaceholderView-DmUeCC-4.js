@@ -1,0 +1,1 @@
+import{i as s,w as e,r as t,v as n,o as c,a as _,d as l,t as p,n as d}from"./index-Bgz_llOy.js";const h={__name:"PlaceholderView",setup(i){const o=n();return(m,u)=>{const a=t("el-empty"),r=t("el-card");return c(),s(r,{shadow:"never"},{header:e(()=>[l(p(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{h as default};

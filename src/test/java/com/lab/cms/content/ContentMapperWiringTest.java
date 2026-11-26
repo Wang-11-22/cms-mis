@@ -25,10 +25,10 @@ public class ContentMapperWiringTest {
             DataSource dataSource = new DruidDataSource();
             context.registerBean(DataSource.class, () -> dataSource);
 
-            // main 上 sqlSessionFactory 为单参数版本；组长的 MetaObjectHandler
-            // 入参改动尚在 feat/base，待其合入 main 后再同步
+            // feat/base 已合入：sqlSessionFactory 需要显式传入 MetaObjectHandler，
+            // 与主配置签名保持一致
             SqlSessionFactory factory = new com.lab.cms.config.SpringConfig()
-                    .sqlSessionFactory(dataSource);
+                    .sqlSessionFactory(dataSource, new com.lab.cms.common.MyMetaObjectHandler());
             assertNotNull("SqlSessionFactory 构建失败", factory);
 
             org.mybatis.spring.mapper.MapperScannerConfigurer scanner =
