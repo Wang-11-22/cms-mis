@@ -34,7 +34,7 @@ const routes = [
       {
         path: 'taxonomy',
         name: 'taxonomy',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/CategoryList.vue'),
         meta: { title: '分类与标签', icon: 'Files' }
       },
       {
