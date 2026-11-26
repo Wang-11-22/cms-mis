@@ -40,7 +40,7 @@ const routes = [
       {
         path: 'reviews',
         name: 'reviews',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/ReviewList.vue'),
         meta: { title: '审核管理', icon: 'Checked' }
       },
       {
