@@ -21,11 +21,12 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="210" align="center" fixed="right">
+      <el-table-column label="操作" width="260" align="center" fixed="right">
         <template #default="{ row }">
           <el-button link type="success" @click="onApprove(row)">通过</el-button>
           <el-button link type="danger" @click="onReject(row)">驳回</el-button>
           <el-button link type="warning" @click="onOffline(row)">下架</el-button>
+          <el-button link type="primary" @click="onHistory(row)">历史</el-button>
         </template>
       </el-table-column>
 
@@ -47,12 +48,36 @@
       />
     </div>
   </el-card>
+
+  <el-drawer v-model="historyVisible" :title="historyTitle" size="520px">
+    <div v-loading="historyLoading">
+      <el-timeline v-if="historyRows.length">
+        <el-timeline-item
+          v-for="item in historyRows"
+          :key="item.id"
+          :timestamp="item.createTime"
+          placement="top"
+          :type="timelineType(item.action)"
+        >
+          <div class="history-head">
+            <strong>{{ item.actionText }}</strong>
+            <span class="flow">
+              {{ item.fromStatusText }} <span class="arrow">→</span> {{ item.toStatusText }}
+            </span>
+          </div>
+          <div class="history-meta">审核人：{{ item.auditorName || '—' }}</div>
+          <div v-if="item.remark" class="history-remark">意见：{{ item.remark }}</div>
+        </el-timeline-item>
+      </el-timeline>
+      <el-empty v-else description="暂无审核记录" />
+    </div>
+  </el-drawer>
 </template>
 
 <script setup>
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { approveReview, offlineReview, pagePendingArticles, rejectReview } from '@/api/review'
+import { approveReview, getAuditTimeline, offlineReview, pagePendingArticles, rejectReview } from '@/api/review'
 
 /** 状态字典与后端 CmsArticle 保持一致：0 草稿 / 1 待审 / 2 已发布 / 3 已下架 */
 const STATUS_MAP = {
@@ -149,6 +174,35 @@ async function onOffline(row) {
   }
 }
 
+/* ===== 审核历史抽屉 ===== */
+const historyVisible = ref(false)
+const historyLoading = ref(false)
+const historyRows = ref([])
+const historyTitle = ref('审核历史')
+
+/** 时间线节点配色：1 提交/2 通过/3 驳回/4 下架（action 由后端 AuditActionMapping 定义） */
+function timelineType(action) {
+  if (action === 2) return 'success'
+  if (action === 3) return 'danger'
+  if (action === 4) return 'warning'
+  return 'primary'
+}
+
+async function onHistory(row) {
+  historyTitle.value = `审核历史 · ${row.title}`
+  historyRows.value = []
+  historyVisible.value = true
+  historyLoading.value = true
+  try {
+    const list = await getAuditTimeline(row.id)
+    historyRows.value = Array.isArray(list) ? list : []
+  } catch {
+    historyRows.value = []
+  } finally {
+    historyLoading.value = false
+  }
+}
+
 onMounted(loadPending)
 </script>
 
@@ -169,5 +223,31 @@ onMounted(loadPending)
   display: flex;
   justify-content: flex-end;
   margin-top: 14px;
+}
+.history-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.history-head .flow {
+  color: #909399;
+  font-size: 13px;
+}
+.history-head .arrow {
+  color: #409eff;
+  margin: 0 2px;
+}
+.history-meta {
+  color: #909399;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.history-remark {
+  margin-top: 6px;
+  padding: 6px 10px;
+  background: #f5f7fa;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #606266;
 }
 </style>
