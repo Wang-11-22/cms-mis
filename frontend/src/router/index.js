@@ -1,11 +1,14 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import MainLayout from '@/layout/MainLayout.vue'
+import { hasPermission, isLoggedIn } from '@/api/session'
 
 /**
- * 说明：认证模块（马孜彧）尚未合并到 main，后端 /api/auth/* 暂不可用，
- * 因此路由守卫先关闭；待 C1 合并认证后把 AUTH_ENABLED 改为 true。
+ * 登录守卫开关：认证模块已合并进 main，正式开启。
+ * meta.perm 与后端 sys_permission.perm_code 对应，用于菜单过滤；
+ * 真正的接口鉴权由后端 LoginInterceptor + @RequirePermission 完成，前端只做展示控制。
  */
-const AUTH_ENABLED = false
+const AUTH_ENABLED = true
 
 const routes = [
   {
@@ -29,31 +32,31 @@ const routes = [
         path: 'articles',
         name: 'articles',
         component: () => import('@/views/ArticleList.vue'),
-        meta: { title: '文章管理', icon: 'Document' }
+        meta: { title: '文章管理', icon: 'Document', perm: 'article:add' }
       },
       {
         path: 'taxonomy',
         name: 'taxonomy',
         component: () => import('@/views/PlaceholderView.vue'),
-        meta: { title: '分类与标签', icon: 'Files' }
+        meta: { title: '分类与标签', icon: 'Files', perm: 'category:manage' }
       },
       {
         path: 'reviews',
         name: 'reviews',
         component: () => import('@/views/ReviewList.vue'),
-        meta: { title: '审核管理', icon: 'Checked' }
+        meta: { title: '审核管理', icon: 'Checked', perm: 'article:audit' }
       },
       {
         path: 'users',
         name: 'users',
         component: () => import('@/views/PlaceholderView.vue'),
-        meta: { title: '用户管理', icon: 'User' }
+        meta: { title: '用户管理', icon: 'User', perm: 'user:manage' }
       },
       {
         path: 'logs',
         name: 'logs',
         component: () => import('@/views/PlaceholderView.vue'),
-        meta: { title: '日志管理', icon: 'Tickets' }
+        meta: { title: '日志管理', icon: 'Tickets', perm: 'log:view' }
       }
     ]
   },
@@ -69,9 +72,17 @@ router.beforeEach((to) => {
   if (!AUTH_ENABLED) {
     return true
   }
-  const token = localStorage.getItem('cms_token')
-  if (!to.meta.public && !token) {
+  const logged = isLoggedIn()
+  if (!to.meta.public && !logged) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (to.path === '/login' && logged) {
+    return { path: '/dashboard' }
+  }
+  // 手输 URL 访问无权限页面：拦回工作台（后端接口仍会二次校验）
+  if (to.meta.perm && !hasPermission(to.meta.perm)) {
+    ElMessage.warning('没有访问该页面的权限')
+    return { path: '/dashboard' }
   }
   return true
 })

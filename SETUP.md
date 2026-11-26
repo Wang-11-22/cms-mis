@@ -172,6 +172,33 @@ git checkout main
 
 ---
 
+## 第 11 步 · 前端环境（改页面的同学必做）
+
+1. 安装 **Node.js 20+**（自带 npm），终端执行 `node -v`、`npm -v` 能打印版本即可
+2. 进入前端目录装依赖（只需一次）：
+
+```powershell
+cd D:\cms-mis\frontend
+npm install
+```
+
+3. 开发调试：
+
+```powershell
+npm run dev        # 打开 http://localhost:5173，/api 自动代理到 8080
+```
+
+4. 提交前必须构建一次，产物会写入 `src/main/webapp` 并随 war 部署：
+
+```powershell
+npm run build      # 会先清空 assets 再构建
+```
+
+> IDEA 里建议把 `frontend/node_modules` 标为 **Excluded**（右键 → Mark Directory as），
+> 避免索引几万个第三方文件导致卡顿。
+
+---
+
 ## 完成标准
 
 做完后把这三点发给组长：

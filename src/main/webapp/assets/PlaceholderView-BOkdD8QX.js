@@ -1,1 +1,0 @@
-import{h as r,w as e,r as t,s as c,o as n,a as _,d as l,t as p,m as d}from"./index-DvW_xDGX.js";const f={__name:"PlaceholderView",setup(m){const o=c();return(i,u)=>{const a=t("el-empty"),s=t("el-card");return n(),r(s,{shadow:"never"},{header:e(()=>[l(p(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{f as default};
