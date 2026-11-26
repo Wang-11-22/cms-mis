@@ -2,39 +2,69 @@
   <div class="login-page">
     <el-card class="login-card">
       <h2>CMS 内容管理系统</h2>
-      <el-form :model="form" label-width="0">
-        <el-form-item>
-          <el-input v-model="form.username" placeholder="用户名" size="large" />
+      <el-form ref="formRef" :model="form" :rules="rules" label-width="0" @keyup.enter="onLogin">
+        <el-form-item prop="username">
+          <el-input v-model="form.username" placeholder="用户名" size="large" :prefix-icon="User" />
         </el-form-item>
-        <el-form-item>
-          <el-input v-model="form.password" type="password" placeholder="密码" size="large" show-password />
+        <el-form-item prop="password">
+          <el-input
+            v-model="form.password"
+            type="password"
+            placeholder="密码"
+            size="large"
+            show-password
+            :prefix-icon="Lock"
+          />
         </el-form-item>
-        <el-button type="primary" size="large" style="width: 100%" @click="onLogin">
+        <el-button type="primary" size="large" style="width: 100%" :loading="loading" @click="onLogin">
           登录
         </el-button>
       </el-form>
-      <p class="tip">认证接口合并后启用真实登录（当前为占位页）。</p>
+      <p class="tip">测试账号：admin / admin123、editor / editor123、auditor / audit123</p>
     </el-card>
   </div>
 </template>
 
 <script setup>
-import { reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+import { login } from '@/api/auth'
+import { saveLoginState } from '@/api/session'
 
+const route = useRoute()
 const router = useRouter()
-const form = reactive({ username: '', password: '' })
 
-function onLogin() {
-  if (!form.username) {
-    ElMessage.warning('请输入用户名')
-    return
+const formRef = ref(null)
+const loading = ref(false)
+const form = reactive({ username: 'admin', password: '' })
+
+const rules = {
+  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+}
+
+async function onLogin() {
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  loading.value = true
+  try {
+    const data = await login({ username: form.username.trim(), password: form.password })
+    if (!data || !data.userId) {
+      ElMessage.error('登录响应异常，请查看后端日志')
+      return
+    }
+    saveLoginState(data)
+    ElMessage.success(`欢迎，${data.realName || data.username}`)
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/dashboard'
+    router.replace(redirect)
+  } catch {
+    // 拦截器已提示具体原因（密码错误 / 锁定 / 禁用）
+  } finally {
+    loading.value = false
   }
-  // TODO: 认证模块合并后改为调用 POST /api/auth/login
-  localStorage.setItem('cms_user', form.username)
-  localStorage.setItem('cms_token', 'dev-placeholder')
-  router.push('/dashboard')
 }
 </script>
 

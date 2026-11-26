@@ -24,8 +24,9 @@
       <el-header class="header">
         <div class="title">{{ route.meta.title || '' }}</div>
         <div class="right">
+          <el-tag v-if="roleName" size="small" type="info">{{ roleName }}</el-tag>
           <span class="user">{{ userName }}</span>
-          <el-button link type="primary" @click="logout">退出</el-button>
+          <el-button link type="primary" :loading="loggingOut" @click="onLogout">退出</el-button>
         </div>
       </el-header>
       <el-main class="main">
@@ -36,29 +37,46 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import {
   Odometer, Document, Files, Checked, User, Tickets
 } from '@element-plus/icons-vue'
+import { logout as logoutApi } from '@/api/auth'
+import { clearLoginState, currentUserName, currentRole, hasPermission } from '@/api/session'
 
 const route = useRoute()
 const router = useRouter()
 
 const iconMap = { Odometer, Document, Files, Checked, User, Tickets }
+const loggingOut = ref(false)
 
+const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
+
+/** 菜单由路由表生成，再按权限码过滤：没有 perm 的菜单任何人可见 */
 const menus = computed(() =>
   router.getRoutes()
     .filter((r) => r.meta && r.meta.title && r.path.startsWith('/') && r.path !== '/login')
+    .filter((r) => hasPermission(r.meta.perm))
     .map((r) => ({ path: r.path, title: r.meta.title, icon: iconMap[r.meta.icon] || Odometer }))
 )
 
-const userName = computed(() => localStorage.getItem('cms_user') || '未登录')
+const userName = computed(() => currentUserName() || '未登录')
+const roleName = computed(() => roleNameMap[currentRole()] || '')
 
-function logout() {
-  localStorage.removeItem('cms_token')
-  localStorage.removeItem('cms_user')
-  router.push('/login')
+async function onLogout() {
+  loggingOut.value = true
+  try {
+    await logoutApi()
+  } catch {
+    // 会话已失效也允许退出
+  } finally {
+    clearLoginState()
+    loggingOut.value = false
+    ElMessage.success('已退出登录')
+    router.replace('/login')
+  }
 }
 </script>
 
