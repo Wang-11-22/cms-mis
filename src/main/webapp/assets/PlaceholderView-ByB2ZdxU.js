@@ -1,0 +1,1 @@
+import{h as s,w as e,r as t,z as c,o as n,a as _,d as l,t as p,m as d}from"./index-DYf7IkBP.js";const f={__name:"PlaceholderView",setup(m){const o=c();return(i,u)=>{const a=t("el-empty"),r=t("el-card");return n(),s(r,{shadow:"never"},{header:e(()=>[l(p(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{f as default};
