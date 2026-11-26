@@ -21,6 +21,14 @@
         </template>
       </el-table-column>
 
+      <el-table-column label="操作" width="210" align="center" fixed="right">
+        <template #default="{ row }">
+          <el-button link type="success" @click="onApprove(row)">通过</el-button>
+          <el-button link type="danger" @click="onReject(row)">驳回</el-button>
+          <el-button link type="warning" @click="onOffline(row)">下架</el-button>
+        </template>
+      </el-table-column>
+
       <template #empty>
         <el-empty description="暂无待审文章" />
       </template>
@@ -43,7 +51,8 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { pagePendingArticles } from '@/api/review'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { approveReview, offlineReview, pagePendingArticles, rejectReview } from '@/api/review'
 
 /** 状态字典与后端 CmsArticle 保持一致：0 草稿 / 1 待审 / 2 已发布 / 3 已下架 */
 const STATUS_MAP = {
@@ -85,6 +94,59 @@ async function loadPending() {
 function onSizeChange() {
   pageNo.value = 1
   loadPending()
+}
+
+/** 审核通过：待审 → 已发布 */
+async function onApprove(row) {
+  try {
+    await ElMessageBox.confirm(`确认通过「${row.title}」？通过后立即发布。`, '审核通过', { type: 'success' })
+  } catch {
+    return
+  }
+  try {
+    await approveReview(row.id)
+    ElMessage.success('已通过并发布')
+    await loadPending()
+  } catch {
+    // 拦截器已提示
+  }
+}
+
+/** 驳回：需要填写意见。接口（POST /{id}/reject）尚未合入 main，这里会收到明确提示 */
+async function onReject(row) {
+  let remark
+  try {
+    const res = await ElMessageBox.prompt('请填写驳回意见（将记入审核历史）', `驳回「${row.title}」`, {
+      inputType: 'textarea',
+      inputValidator: (v) => (v && v.trim() ? true : '驳回意见不能为空')
+    })
+    remark = res.value
+  } catch {
+    return
+  }
+  try {
+    await rejectReview(row.id, remark)
+    ElMessage.success('已驳回')
+    await loadPending()
+  } catch (e) {
+    ElMessage.warning(e.message)
+  }
+}
+
+/** 下架：已发布 → 已下架 */
+async function onOffline(row) {
+  try {
+    await ElMessageBox.confirm(`确认下架「${row.title}」？`, '下架确认', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await offlineReview(row.id)
+    ElMessage.success('已下架')
+    await loadPending()
+  } catch {
+    // 拦截器已提示
+  }
 }
 
 onMounted(loadPending)
