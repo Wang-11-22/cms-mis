@@ -8,6 +8,7 @@ import com.lab.cms.common.BusinessException;
 import com.lab.cms.common.ErrorCode;
 import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
+import com.lab.cms.log.annotation.OperLog;
 import com.lab.cms.content.dto.ArticleDetailVO;
 import com.lab.cms.content.dto.ArticleSaveDTO;
 import com.lab.cms.content.dto.AuditRequest;
@@ -108,6 +109,7 @@ public class ArticleController {
 
     /** 逻辑删除文章 */
     @DeleteMapping("/{id}")
+    @OperLog(module = "内容管理", operation = "删除文章")
     @RequirePermission(PermConstants.ARTICLE_DELETE)
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
         articleService.delete(id, currentUserId(request));
@@ -116,6 +118,7 @@ public class ArticleController {
 
     /** 提交审核：草稿 → 待审 */
     @PostMapping("/{id}/submit")
+    @OperLog(module = "内容管理", operation = "提交审核")
     @RequirePermission(PermConstants.ARTICLE_PUBLISH)
     public Result<Void> submit(@PathVariable Long id, HttpServletRequest request) {
         articleService.submitForAudit(id, currentUserId(request));
@@ -127,6 +130,7 @@ public class ArticleController {
      * <p>审核意见可选，会写入审核历史。</p>
      */
     @PostMapping("/{id}/approve")
+    @OperLog(module = "内容管理", operation = "审核通过")
     @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<Void> approve(@PathVariable Long id,
                                 @RequestBody(required = false) AuditRequest body,
@@ -141,6 +145,7 @@ public class ArticleController {
      * <p>必须填写驳回意见——历史里只有「驳回了」而没说原因，作者无从修改。</p>
      */
     @PostMapping("/{id}/reject")
+    @OperLog(module = "内容管理", operation = "审核驳回")
     @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<Void> reject(@PathVariable Long id,
                                @RequestBody(required = false) AuditRequest body,
@@ -152,6 +157,7 @@ public class ArticleController {
 
     /** 下架：已发布 → 已下架 */
     @PostMapping("/{id}/offline")
+    @OperLog(module = "内容管理", operation = "文章下架")
     @RequirePermission(PermConstants.ARTICLE_PUBLISH)
     public Result<Void> offline(@PathVariable Long id,
                                 @RequestBody(required = false) AuditRequest body,

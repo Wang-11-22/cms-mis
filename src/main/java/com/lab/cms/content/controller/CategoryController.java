@@ -3,6 +3,7 @@ package com.lab.cms.content.controller;
 import com.lab.cms.auth.aspect.RequirePermission;
 import com.lab.cms.auth.login.PermConstants;
 import com.lab.cms.common.Result;
+import com.lab.cms.log.annotation.OperLog;
 import com.lab.cms.content.dto.CategorySaveDTO;
 import com.lab.cms.content.dto.CategoryTreeVO;
 import com.lab.cms.content.service.CategoryService;
@@ -53,6 +54,7 @@ public class CategoryController {
 
     /** 新增分类 */
     @PostMapping
+    @OperLog(module = "分类管理", operation = "新增分类")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Long> create(@Valid @RequestBody CategorySaveDTO dto) {
         dto.setId(null);
@@ -61,6 +63,7 @@ public class CategoryController {
 
     /** 更新分类 */
     @PutMapping("/{id}")
+    @OperLog(module = "分类管理", operation = "编辑分类")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody CategorySaveDTO dto) {
         dto.setId(id);
@@ -70,6 +73,7 @@ public class CategoryController {
 
     /** 删除分类；有子分类或分类下有文章时返回 409 */
     @DeleteMapping("/{id}")
+    @OperLog(module = "分类管理", operation = "删除分类")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);
