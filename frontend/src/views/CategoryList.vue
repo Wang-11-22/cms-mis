@@ -60,6 +60,7 @@
           <el-table-column prop="code" label="编码" min-width="150" show-overflow-tooltip />
           <el-table-column prop="sort" label="排序" width="80" align="center" />
           <el-table-column prop="articleCount" label="直属文章" width="100" align="center" />
+          <el-table-column prop="totalArticleCount" label="含子分类" width="100" align="center" />
           <el-table-column label="状态" width="90" align="center">
             <template #default="{ row }">
               <el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">
@@ -356,6 +357,7 @@ async function loadCategories() {
 /**
  * 按关键词与状态过滤树：节点自身命中则保留整棵子树；
  * 否则递归保留「有后代命中」的节点，保证命中项的父链可见。
+ * 顺带算出 totalArticleCount（含子分类），后端只返回直属数。
  */
 function filterTree(nodes, kw, status) {
   const result = []
@@ -367,7 +369,11 @@ function filterTree(nodes, kw, status) {
       (node.code || '').toLowerCase().includes(kw)
     const statusHit = status === null || status === '' || node.status === status
     if ((kwHit && statusHit) || children.length) {
-      result.push({ ...node, children })
+      const totalArticleCount = children.reduce(
+        (sum, child) => sum + (child.totalArticleCount || 0),
+        node.articleCount || 0
+      )
+      result.push({ ...node, children, totalArticleCount })
     }
   }
   return result
