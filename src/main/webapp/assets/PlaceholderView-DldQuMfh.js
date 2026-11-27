@@ -1,0 +1,1 @@
+import{p as s,w as e,r as t,e as c,g as n,b as _,i as p,t as l,u as d}from"./index-BGWNr-2O.js";const h={__name:"PlaceholderView",setup(i){const o=c();return(m,u)=>{const a=t("el-empty"),r=t("el-card");return n(),s(r,{shadow:"never"},{header:e(()=>[p(l(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{h as default};

@@ -1,1 +1,0 @@
-import{m as s,w as e,r as t,u as c,o as n,a as _,h as l,t as p,f as m}from"./index-BbnAJbL1.js";const h={__name:"PlaceholderView",setup(d){const o=c();return(u,i)=>{const a=t("el-empty"),r=t("el-card");return n(),s(r,{shadow:"never"},{header:e(()=>[l(p(m(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{h as default};
