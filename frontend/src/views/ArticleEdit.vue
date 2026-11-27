@@ -2,15 +2,39 @@
   <el-card v-loading="loading" shadow="never" class="page-card">
     <template #header>
       <div class="card-header">
-        <span class="title">{{ isEdit ? '编辑文章' : '新建文章' }}</span>
+        <div class="title-wrap">
+          <span class="title">{{ isEdit ? '编辑文章' : '新建文章' }}</span>
+          <el-tag v-if="isEdit && detail" :type="statusTagType" size="small" class="status-tag">
+            {{ detail.statusText }}
+          </el-tag>
+        </div>
         <div class="header-actions">
           <el-button @click="goBack">返回列表</el-button>
-          <el-button type="primary" :loading="saving" @click="onSave">保存草稿</el-button>
+          <el-button :disabled="readonly" type="primary" :loading="saving" @click="onSave">
+            保存
+          </el-button>
+          <el-button
+            v-if="canSubmit"
+            type="success"
+            :loading="submitting"
+            @click="onSubmitAudit"
+          >
+            提交审核
+          </el-button>
         </div>
       </div>
     </template>
 
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="90px">
+    <el-alert
+      v-if="readonlyTip"
+      class="readonly-tip"
+      type="warning"
+      :closable="false"
+      show-icon
+      :title="readonlyTip"
+    />
+
+    <el-form ref="formRef" :model="form" :rules="rules" label-width="90px" :disabled="readonly">
       <el-form-item label="标题" prop="title">
         <el-input
           v-model="form.title"
@@ -86,10 +110,10 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import '@wangeditor/editor/dist/css/style.css'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import { createArticle, getArticleDetail, updateArticle } from '@/api/article'
+import { createArticle, getArticleDetail, submitArticle, updateArticle } from '@/api/article'
 import { getCategoryTree } from '@/api/category'
 import { listTags } from '@/api/tag'
 
@@ -109,6 +133,7 @@ const isEdit = computed(() => editingId.value !== null && editingId.value !== ''
 
 const formRef = ref()
 const saving = ref(false)
+const submitting = ref(false)
 const loading = ref(false)
 const detail = ref(null)
 const categoryOptions = ref([])
@@ -123,6 +148,28 @@ const form = reactive({
   /** 乐观锁版本，仅编辑时有值 */
   version: null
 })
+
+/**
+ * 与后端 ArticleStatusMachine.isEditable 保持一致：只有草稿与已下架可编辑。
+ * 待审中改正文会让审核人看到的内容与提交时不一致，所以后端也是直接 409 拒绝。
+ */
+const EDITABLE_STATUSES = [0, 3]
+
+const canEdit = computed(() => !isEdit.value || EDITABLE_STATUSES.includes(detail.value?.status))
+
+const readonly = computed(() => isEdit.value && !canEdit.value)
+
+const readonlyTip = computed(() => {
+  if (!readonly.value) return ''
+  const text = detail.value?.statusText || '当前'
+  return `「${text}」状态的文章不可编辑：待审的请等审核完成，已发布的请先下架变成「已下架」再改。`
+})
+
+/** 只有草稿能送审 */
+const canSubmit = computed(() => isEdit.value && detail.value?.status === 0)
+
+const STATUS_TAG_TYPE = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
+const statusTagType = computed(() => STATUS_TAG_TYPE[detail.value?.status] ?? 'info')
 
 /**
  * wangEditor 实例必须用 shallowRef 存：编辑器对象内部有大量响应式循环引用，
@@ -261,6 +308,31 @@ async function onSave() {
   }
 }
 
+/** 提交审核：草稿 → 待审，需要 article:publish 权限 */
+async function onSubmitAudit() {
+  try {
+    await ElMessageBox.confirm(
+      '提交后文章进入「待审」，审核完成前不能再编辑。确定提交吗？',
+      '提交审核',
+      { type: 'warning' }
+    )
+  } catch {
+    return
+  }
+
+  submitting.value = true
+  try {
+    await submitArticle(editingId.value)
+    ElMessage.success('已提交审核')
+    // 重新取详情：状态变成待审后页面要切成只读
+    await loadDetail()
+  } catch {
+    // 拦截器已提示（状态不允许迁移、无权限等）
+  } finally {
+    submitting.value = false
+  }
+}
+
 onMounted(() => {
   loadCategoryOptions()
   loadTagOptions()
@@ -280,6 +352,17 @@ onMounted(() => {
 .card-header .title {
   font-size: 16px;
   font-weight: 600;
+}
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-tag {
+  margin-top: 1px;
+}
+.readonly-tip {
+  margin-bottom: 14px;
 }
 .header-actions {
   display: flex;
