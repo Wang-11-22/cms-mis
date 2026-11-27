@@ -48,11 +48,12 @@
       </el-table-column>
       <el-table-column prop="likeCount" label="点赞" width="70" align="center" />
       <el-table-column prop="createTime" label="评论时间" width="165" align="center" />
-      <el-table-column label="操作" width="200" align="center" fixed="right">
+      <el-table-column label="操作" width="250" align="center" fixed="right">
         <template #default="{ row }">
           <el-button link type="success" :disabled="row.status !== 0" @click="onApprove(row)">通过</el-button>
           <el-button link type="danger" :disabled="row.status !== 0" @click="onReject(row)">拒绝</el-button>
-          <el-button link type="primary" @click="onDelete(row)">删除</el-button>
+          <el-button link type="primary" @click="onDetail(row)">详情</el-button>
+          <el-button link type="danger" @click="onDelete(row)">删除</el-button>
         </template>
       </el-table-column>
 
@@ -74,12 +75,51 @@
       />
     </div>
   </el-card>
+
+  <el-drawer v-model="detailVisible" :title="detailTitle" size="560px">
+    <div v-loading="detailLoading">
+      <el-descriptions v-if="detail" :column="1" border size="small">
+        <el-descriptions-item label="评论 ID">{{ detail.id }}</el-descriptions-item>
+        <el-descriptions-item label="所属文章">{{ detail.articleTitle || '—' }}</el-descriptions-item>
+        <el-descriptions-item label="评论人">
+          {{ detail.realName || detail.username || '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="内容">{{ detail.content }}</el-descriptions-item>
+        <el-descriptions-item label="状态">
+          <el-tag :type="statusTagType(detail.status)" size="small">{{ statusText(detail.status) }}</el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="点赞 / IP">
+          {{ detail.likeCount ?? 0 }} / {{ detail.ip || '—' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="评论时间">{{ detail.createTime }}</el-descriptions-item>
+      </el-descriptions>
+
+      <el-divider content-position="left">该文章已通过的评论（回复链）</el-divider>
+
+      <div v-if="treeRows.length" class="tree-list">
+        <div
+          v-for="item in treeRows"
+          :key="item.id"
+          class="tree-item"
+          :style="{ marginLeft: item.level * 18 + 'px' }"
+        >
+          <div class="tree-head">
+            <strong>{{ item.realName || item.username || '匿名' }}</strong>
+            <span class="tree-time">{{ item.createTime }}</span>
+            <el-tag v-if="item.level > 0" size="small" type="info">回复</el-tag>
+          </div>
+          <div class="tree-content">{{ item.content }}</div>
+        </div>
+      </div>
+      <el-empty v-else description="该文章暂无已通过的评论" />
+    </div>
+  </el-drawer>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { auditComment, deleteComment, pageComments } from '@/api/comment'
+import { auditComment, deleteComment, getCommentTree, pageComments } from '@/api/comment'
 
 /** 评论状态：0 待审 / 1 通过 / 2 拒绝（与 cms_comment.status 一致） */
 const STATUS_MAP = {
@@ -204,6 +244,38 @@ async function onDelete(row) {
   }
 }
 
+/* ===== 详情抽屉 ===== */
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detail = ref(null)
+const detailTitle = ref('评论详情')
+const treeRows = ref([])
+
+/** 把评论树拍平，用缩进表现层级，避免写递归组件 */
+function flattenTree(nodes, level = 0, out = []) {
+  ;(nodes || []).forEach((n) => {
+    out.push({ ...n, level })
+    if (n.children?.length) flattenTree(n.children, level + 1, out)
+  })
+  return out
+}
+
+async function onDetail(row) {
+  detailTitle.value = `评论详情 · #${row.id}`
+  detail.value = row
+  treeRows.value = []
+  detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const tree = await getCommentTree(row.articleId)
+    treeRows.value = flattenTree(tree)
+  } catch {
+    treeRows.value = []
+  } finally {
+    detailLoading.value = false
+  }
+}
+
 onMounted(loadComments)
 </script>
 
@@ -227,5 +299,27 @@ onMounted(loadComments)
   display: flex;
   justify-content: flex-end;
   margin-top: 14px;
+}
+.tree-item {
+  padding: 8px 10px;
+  border-left: 3px solid #dcdfe6;
+  margin-bottom: 8px;
+  background: #fafafa;
+  border-radius: 4px;
+}
+.tree-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.tree-head .tree-time {
+  color: #909399;
+  font-size: 12px;
+}
+.tree-content {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #303133;
 }
 </style>
