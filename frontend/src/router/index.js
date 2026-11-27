@@ -47,6 +47,12 @@ const routes = [
         meta: { title: '审核管理', icon: 'Checked', perm: 'article:audit' }
       },
       {
+        path: 'comments',
+        name: 'comments',
+        component: () => import('@/views/CommentList.vue'),
+        meta: { title: '评论管理', icon: 'ChatDotRound', perm: 'article:audit' }
+      },
+      {
         path: 'users',
         name: 'users',
         component: () => import('@/views/PlaceholderView.vue'),
