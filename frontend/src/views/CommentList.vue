@@ -78,7 +78,8 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { pageComments } from '@/api/comment'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { auditComment, deleteComment, pageComments } from '@/api/comment'
 
 /** 评论状态：0 待审 / 1 通过 / 2 拒绝（与 cms_comment.status 一致） */
 const STATUS_MAP = {
@@ -149,6 +150,58 @@ function onReset() {
 function onSizeChange() {
   query.page = 1
   loadComments()
+}
+
+/** 审核通过：待审 → 已通过 */
+async function onApprove(row) {
+  try {
+    await ElMessageBox.confirm('确认通过这条评论？通过后前台立即可见。', '审核通过', { type: 'success' })
+  } catch {
+    return
+  }
+  try {
+    await auditComment(row.id, 1)
+    ElMessage.success('已通过')
+    await loadComments()
+  } catch {
+    // 拦截器已提示（重复审核会返回 409）
+  }
+}
+
+/** 审核拒绝：待审 → 已拒绝 */
+async function onReject(row) {
+  try {
+    await ElMessageBox.confirm('确认拒绝这条评论？拒绝后前台不可见。', '审核拒绝', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await auditComment(row.id, 2)
+    ElMessage.success('已拒绝')
+    await loadComments()
+  } catch {
+    // 拦截器已提示
+  }
+}
+
+/** 删除：会级联删除其子评论 */
+async function onDelete(row) {
+  try {
+    await ElMessageBox.confirm(
+      `确认删除评论 #${row.id}？其下所有回复（子评论）会一并删除，且不可恢复。`,
+      '删除确认',
+      { type: 'error' }
+    )
+  } catch {
+    return
+  }
+  try {
+    await deleteComment(row.id)
+    ElMessage.success('已删除')
+    await loadComments()
+  } catch {
+    // 拦截器已提示
+  }
 }
 
 onMounted(loadComments)
