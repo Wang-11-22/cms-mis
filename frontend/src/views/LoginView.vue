@@ -3,8 +3,11 @@
     <div class="scrim"></div>
 
     <div class="brand">
-      <span class="mark">CMS</span>
-      <span class="name">内容管理系统</span>
+      <div class="logo">
+        <span class="mark">CMS</span>
+        <span class="name">内容管理系统</span>
+      </div>
+      <p class="slogan">企业级内容管理平台 · SSM 架构</p>
     </div>
 
     <section class="panel">
@@ -110,7 +113,7 @@ function onForgot() {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 7vw;
+  padding: 0 13vw 0 0;
   box-sizing: border-box;
   background-color: #d9d8f4;
   background-size: cover;
@@ -130,20 +133,30 @@ function onForgot() {
 .brand {
   position: absolute;
   left: 5vw;
-  bottom: 5vh;
+  top: 6vh;
+  color: #4a4e78;
+}
+.brand .logo {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  color: rgba(74, 78, 120, 0.62);
 }
 .brand .mark {
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: 2px;
+  letter-spacing: 3px;
+  color: #3b3f63;
 }
 .brand .name {
-  font-size: 13px;
-  letter-spacing: 1px;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: #555a80;
+}
+.brand .slogan {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  color: rgba(85, 90, 128, 0.72);
 }
 
 /* 毛玻璃卡片 */
