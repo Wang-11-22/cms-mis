@@ -1,8 +1,8 @@
 <template>
-  <el-card shadow="never" class="page-card">
+  <el-card v-loading="loading" shadow="never" class="page-card">
     <template #header>
       <div class="card-header">
-        <span class="title">新建文章</span>
+        <span class="title">{{ isEdit ? '编辑文章' : '新建文章' }}</span>
         <div class="header-actions">
           <el-button @click="goBack">返回列表</el-button>
           <el-button type="primary" :loading="saving" @click="onSave">保存草稿</el-button>
@@ -85,24 +85,32 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import '@wangeditor/editor/dist/css/style.css'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import { createArticle } from '@/api/article'
+import { createArticle, getArticleDetail, updateArticle } from '@/api/article'
 import { getCategoryTree } from '@/api/category'
 import { listTags } from '@/api/tag'
 
 /**
- * 文章编辑页。
+ * 文章编辑页（新建与编辑共用）。
  * 保存参数对应后端 ArticleSaveDTO：不含 status —— 状态迁移走专门的
  * 提交/审核/下架接口，避免编辑正文就能把「已发布」改回「草稿」绕过审核流。
+ * 编辑时必须把详情里的 version 原样回传，后端靠它做乐观锁冲突检测。
  */
 
+const route = useRoute()
 const router = useRouter()
+
+/** 路由带 id 即为编辑态，不带则是新建 */
+const editingId = computed(() => route.params.id ?? null)
+const isEdit = computed(() => editingId.value !== null && editingId.value !== '')
 
 const formRef = ref()
 const saving = ref(false)
+const loading = ref(false)
+const detail = ref(null)
 const categoryOptions = ref([])
 const tagOptions = ref([])
 
@@ -111,7 +119,9 @@ const form = reactive({
   summary: '',
   content: '',
   categoryId: null,
-  tagIds: []
+  tagIds: [],
+  /** 乐观锁版本，仅编辑时有值 */
+  version: null
 })
 
 /**
@@ -196,33 +206,65 @@ function goBack() {
   router.push('/articles')
 }
 
+/** 编辑态加载详情并回填。详情已带标签，不用再单独请求一次 */
+async function loadDetail() {
+  if (!isEdit.value) return
+  loading.value = true
+  try {
+    const data = await getArticleDetail(editingId.value)
+    detail.value = data
+    form.title = data.title || ''
+    form.summary = data.summary || ''
+    form.content = data.content || ''
+    form.categoryId = data.categoryId ?? null
+    form.tagIds = (data.tags || []).map((t) => t.id)
+    form.version = data.version ?? null
+  } catch {
+    // 拦截器已提示（文章不存在会走 404 分支）
+  } finally {
+    loading.value = false
+  }
+}
+
+function buildPayload() {
+  return {
+    title: form.title.trim(),
+    summary: (form.summary || '').trim(),
+    content: form.content,
+    categoryId: form.categoryId,
+    tagIds: form.tagIds
+  }
+}
+
 async function onSave() {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
 
   saving.value = true
   try {
-    await createArticle({
-      title: form.title.trim(),
-      summary: (form.summary || '').trim(),
-      content: form.content,
-      categoryId: form.categoryId,
-      tagIds: form.tagIds
-    })
-    ElMessage.success('文章已保存为草稿')
-    goBack()
+    if (isEdit.value) {
+      await updateArticle(editingId.value, { ...buildPayload(), version: form.version })
+      ElMessage.success('文章已更新')
+      // 重新拉一次详情拿回新版本号；不然连续保存两次第二次必撞乐观锁
+      await loadDetail()
+    } else {
+      const id = await createArticle(buildPayload())
+      ElMessage.success('文章已保存为草稿')
+      // 换成编辑态：后面提交审核要用到主键
+      await router.replace(`/articles/${id}/edit`)
+      await loadDetail()
+    }
   } catch {
-    // 拦截器已弹出后端 message（分类不存在、参数校验等）
+    // 拦截器已弹出后端 message（分类不存在、版本冲突 409 等）
   } finally {
     saving.value = false
   }
 }
 
-const isEdit = computed(() => false)
-
 onMounted(() => {
   loadCategoryOptions()
   loadTagOptions()
+  loadDetail()
 })
 </script>
 

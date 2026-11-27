@@ -43,6 +43,12 @@ const routes = [
         meta: { perm: 'article:add' }
       },
       {
+        path: 'articles/:id/edit',
+        name: 'articleEdit',
+        component: () => import('@/views/ArticleEdit.vue'),
+        meta: { perm: 'article:edit' }
+      },
+      {
         path: 'taxonomy',
         name: 'taxonomy',
         component: () => import('@/views/CategoryList.vue'),
