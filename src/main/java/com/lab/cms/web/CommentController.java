@@ -1,5 +1,7 @@
 package com.lab.cms.web;
 
+import com.lab.cms.auth.aspect.RequirePermission;
+import com.lab.cms.auth.login.PermConstants;
 import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.comment.dto.CommentAuditDTO;
@@ -59,8 +61,11 @@ public class CommentController {
 
     /**
      * 分页查询评论（后台）。
+     * <p>与前台 {@code /tree} 的区别：本接口不过滤审核状态，会返回待审与已拒绝的评论，
+     * 等于把未公开内容暴露给调用方，故要求 {@code article:audit} 权限。</p>
      */
     @GetMapping("/page")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<PageResult<CommentVO>> page(CommentQuery query) {
         return Result.ok(commentService.page(query));
     }
@@ -83,8 +88,11 @@ public class CommentController {
 
     /**
      * 审核评论，只允许待审 → 通过 / 拒绝。
+     * <p>复用 {@code article:audit}：审核话术类内容与审核文章性质相同，
+     * 由审核员角色统一负责，不为评论单开权限点。</p>
      */
     @PutMapping("/{id:\\d+}/audit")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<Void> audit(@PathVariable("id") Long id, @Valid @RequestBody CommentAuditDTO dto) {
         commentService.audit(id, dto.getStatus());
         return Result.ok();
@@ -92,8 +100,11 @@ public class CommentController {
 
     /**
      * 删除评论，子评论级联删除。
+     * <p>复用 {@code article:delete}：删除是破坏性操作，与删文章同属管理员权限；
+     * 给审核员则审核员可清空一整个讨论串，代价过高。</p>
      */
     @DeleteMapping("/{id:\\d+}")
+    @RequirePermission(PermConstants.ARTICLE_DELETE)
     public Result<Void> delete(@PathVariable("id") Long id) {
         commentService.delete(id);
         return Result.ok();
