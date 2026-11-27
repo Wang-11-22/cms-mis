@@ -1,0 +1,1 @@
+import{O as a}from"./index-CKyvzJIF.js";function s(t=!1){return a.get("/api/content/tags",{params:{onlyEnabled:t}})}function r(t){return a.post("/api/content/tags",t)}function o(t,e){return a.put(`/api/content/tags/${t}`,e)}function u(t){return a.delete(`/api/content/tags/${t}`)}export{r as c,u as d,s as l,o as u};
