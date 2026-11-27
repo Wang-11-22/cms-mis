@@ -53,7 +53,7 @@
           <el-button link type="success" :disabled="row.status !== 0" @click="onApprove(row)">通过</el-button>
           <el-button link type="danger" :disabled="row.status !== 0" @click="onReject(row)">拒绝</el-button>
           <el-button link type="primary" @click="onDetail(row)">详情</el-button>
-          <el-button link type="danger" @click="onDelete(row)">删除</el-button>
+          <el-button v-if="canDelete" link type="danger" @click="onDelete(row)">删除</el-button>
         </template>
       </el-table-column>
 
@@ -120,6 +120,14 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { auditComment, deleteComment, getCommentTree, pageComments } from '@/api/comment'
+import { hasPermission } from '@/api/session'
+
+/**
+ * 删除评论的后端注解要求 article:delete（马孜彧 81a20d3 补的权限控制），
+ * AUDITOR 只有 article:audit，没有 article:delete —— 无权限时直接隐藏按钮，
+ * 避免点了才收到 403。
+ */
+const canDelete = hasPermission('article:delete')
 
 /** 评论状态：0 待审 / 1 通过 / 2 拒绝（与 cms_comment.status 一致） */
 const STATUS_MAP = {
