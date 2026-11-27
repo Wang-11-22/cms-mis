@@ -1,0 +1,1 @@
+import{B as e}from"./index-qg0SZ8E3.js";function r(t){return e.get("/api/content/articles",{params:t})}function i(t){return e.delete(`/api/content/articles/${t}`)}function o(t){return e.post(`/api/content/articles/${t}/approve`)}function a(t){return e.post(`/api/content/articles/${t}/offline`)}export{o as a,i as d,a as o,r as p};

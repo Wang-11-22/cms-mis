@@ -1,39 +1,47 @@
 <template>
-  <el-container class="layout">
-    <el-aside width="210px" class="aside">
-      <div class="logo">CMS 内容管理</div>
+  <div class="shell">
+    <div class="bg-orb orb-1"></div>
+    <div class="bg-orb orb-2"></div>
+
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="mark">CMS</span>
+        <span class="name">内容管理</span>
+      </div>
+
       <el-menu
         :default-active="route.path"
         router
-        background-color="#1f2d3d"
-        text-color="#c0c4cc"
-        active-text-color="#409eff"
+        class="menu"
+        background-color="transparent"
+        text-color="#c3c8ec"
+        active-text-color="#ffffff"
       >
-        <el-menu-item
-          v-for="item in menus"
-          :key="item.path"
-          :index="item.path"
-        >
+        <el-menu-item v-for="item in menus" :key="item.path" :index="item.path">
           <el-icon><component :is="item.icon" /></el-icon>
           <span>{{ item.title }}</span>
         </el-menu-item>
       </el-menu>
-    </el-aside>
 
-    <el-container>
-      <el-header class="header">
-        <div class="title">{{ route.meta.title || '' }}</div>
+      <div class="side-foot">企业级内容管理平台</div>
+    </aside>
+
+    <div class="body">
+      <header class="topbar">
+        <div class="page-title">{{ route.meta.title || '' }}</div>
         <div class="right">
-          <el-tag v-if="roleName" size="small" type="info">{{ roleName }}</el-tag>
+          <el-tag v-if="roleName" size="small" class="role-tag">{{ roleName }}</el-tag>
+          <span class="avatar">{{ avatarText }}</span>
           <span class="user">{{ userName }}</span>
-          <el-button link type="primary" :loading="loggingOut" @click="onLogout">退出</el-button>
+          <el-button link class="logout" :loading="loggingOut" @click="onLogout">退出</el-button>
         </div>
-      </el-header>
-      <el-main class="main">
+      </header>
+
+      <main class="content">
         <router-view />
-      </el-main>
-    </el-container>
-  </el-container>
+      </main>
+    </div>
+  </div>
 </template>
 
 <script setup>
@@ -54,7 +62,6 @@ const loggingOut = ref(false)
 
 const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
 
-/** 菜单由路由表生成，再按权限码过滤：没有 perm 的菜单任何人可见 */
 const menus = computed(() =>
   router.getRoutes()
     .filter((r) => r.meta && r.meta.title && r.path.startsWith('/') && r.path !== '/login')
@@ -64,6 +71,7 @@ const menus = computed(() =>
 
 const userName = computed(() => currentUserName() || '未登录')
 const roleName = computed(() => roleNameMap[currentRole()] || '')
+const avatarText = computed(() => (currentUserName() || 'U').slice(0, 1))
 
 async function onLogout() {
   loggingOut.value = true
@@ -81,19 +89,182 @@ async function onLogout() {
 </script>
 
 <style scoped>
-.layout { height: 100vh; }
-.aside { background: #1f2d3d; }
-.logo {
-  height: 56px; line-height: 56px; text-align: center;
-  color: #fff; font-weight: 600; letter-spacing: 1px; background: #16222f;
+.shell {
+  position: relative;
+  display: flex;
+  min-height: 100vh;
+  background: linear-gradient(135deg, #e6e2f7 0%, #dfeaf9 55%, #eae3f6 100%);
+  overflow: hidden;
 }
-.aside :deep(.el-menu) { border-right: none; }
-.header {
-  display: flex; align-items: center; justify-content: space-between;
-  background: #fff; border-bottom: 1px solid #e4e7ed;
+
+/* 背景柔光斑，和登录页同一套色 */
+.bg-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  pointer-events: none;
 }
-.title { font-size: 16px; font-weight: 600; }
-.right { display: flex; align-items: center; gap: 12px; }
-.user { color: #606266; font-size: 14px; }
-.main { background: #f5f7fa; }
+.orb-1 {
+  width: 520px;
+  height: 520px;
+  left: -140px;
+  top: -180px;
+  background: rgba(190, 186, 246, 0.55);
+}
+.orb-2 {
+  width: 460px;
+  height: 460px;
+  right: -120px;
+  bottom: -160px;
+  background: rgba(176, 210, 246, 0.5);
+}
+
+/* 侧边栏：浅色毛玻璃 */
+.sidebar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 218px;
+  padding: 22px 14px 18px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(43, 47, 88, 0.96) 0%, rgba(56, 62, 112, 0.94) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow: 10px 0 34px rgba(44, 48, 92, 0.22);
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px 22px;
+}
+.brand .mark {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #ffffff;
+}
+.brand .name {
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: rgba(226, 230, 255, 0.72);
+}
+
+.menu {
+  flex: 1;
+  border-right: none;
+}
+.menu :deep(.el-menu-item) {
+  height: 46px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  font-size: 14px;
+  color: #c3c8ec;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.menu :deep(.el-menu-item:hover) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.menu :deep(.el-menu-item.is-active) {
+  background: linear-gradient(90deg, rgba(140, 150, 255, 0.34), rgba(170, 190, 255, 0.18));
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(170, 185, 255, 0.32);
+}
+
+.side-foot {
+  padding: 14px 8px 0;
+  font-size: 11px;
+  color: rgba(214, 220, 255, 0.45);
+  letter-spacing: 0.5px;
+}
+
+/* 主区域 */
+.body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 28px;
+  background: rgba(255, 255, 255, 0.42);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.page-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #2f3350;
+  letter-spacing: 0.5px;
+}
+.right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.role-tag {
+  background: rgba(124, 140, 248, 0.16);
+  border-color: rgba(124, 140, 248, 0.28);
+  color: #4a56d6;
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #8b98f8, #a9c2ff);
+  box-shadow: 0 6px 14px rgba(124, 140, 248, 0.32);
+}
+.user {
+  font-size: 14px;
+  color: #4b4f6d;
+}
+.logout {
+  font-size: 13px;
+  color: #6a6f95;
+}
+.logout:hover {
+  color: #4a56d6;
+}
+
+.content {
+  flex: 1;
+  padding: 22px 28px 28px;
+  overflow: auto;
+}
+
+/* 内容卡片统一浅玻璃质感 */
+.content :deep(.el-card) {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 30px rgba(122, 128, 172, 0.1);
+}
+
+@media (max-width: 960px) {
+  .sidebar { width: 76px; padding: 18px 8px; }
+  .brand .name, .side-foot { display: none; }
+  .menu :deep(.el-menu-item) { justify-content: center; padding: 0 !important; }
+  .menu :deep(.el-menu-item span) { display: none; }
+  .topbar { padding: 0 16px; }
+  .content { padding: 16px; }
+}
 </style>

@@ -1,1 +1,0 @@
-import{q as s,w as e,r as t,f as c,h as n,d as _,j as l,t as p,u as d}from"./index-_Pff1szp.js";const h={__name:"PlaceholderView",setup(m){const o=c();return(u,i)=>{const a=t("el-empty"),r=t("el-card");return n(),s(r,{shadow:"never"},{header:e(()=>[l(p(d(o).meta.title),1)]),default:e(()=>[_(a,{description:"页面开发中，等待对应模块接口"})]),_:1})}}};export{h as default};
