@@ -19,8 +19,11 @@
               style="width: 200px"
             />
           </el-form-item>
-          <el-form-item>
-            <el-checkbox v-model="onlyEnabled" @change="loadCategories">只看启用</el-checkbox>
+          <el-form-item label="状态">
+            <el-select v-model="categoryStatus" placeholder="全部" clearable style="width: 120px">
+              <el-option label="启用" :value="1" />
+              <el-option label="停用" :value="0" />
+            </el-select>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :icon="Plus" @click="openCreateCategory(null)">
@@ -222,7 +225,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import {
@@ -252,7 +255,13 @@ const activeTab = ref('category')
 const categoryLoading = ref(false)
 const categoryTree = ref([])
 const categoryKeyword = ref('')
-const onlyEnabled = ref(false)
+/**
+ * 状态筛选（null 表示全部）。
+ * 刻意不用后端 tree?onlyEnabled=true：该参数会把「停用父分类」整个剔除，
+ * 但它启用中的子分类仍带着原来的 parentId 被提到根节点，树就假了（联调实测）。
+ * 管理页需要看到完整层级，所以永远拉全量树，筛选只在本页做、且保留祖先链。
+ */
+const categoryStatus = ref(null)
 /** 改变 key 强制 el-table 重新挂载，使 default-expand-all 在刷新后仍然生效 */
 const categoryTableKey = ref(0)
 
@@ -299,7 +308,8 @@ const tagRules = {
 async function loadCategories() {
   categoryLoading.value = true
   try {
-    categoryTree.value = (await getCategoryTree(onlyEnabled.value)) || []
+    // 始终拉全量树，筛选交给 filteredCategories，保证父子层级不被后端过滤打散
+    categoryTree.value = (await getCategoryTree()) || []
     categoryTableKey.value += 1
   } catch {
     // 拦截器已提示，这里保证表格回到空态
@@ -310,18 +320,19 @@ async function loadCategories() {
 }
 
 /**
- * 按关键词过滤树：节点自身命中则保留整棵子树；
+ * 按关键词与状态过滤树：节点自身命中则保留整棵子树；
  * 否则递归保留「有后代命中」的节点，保证命中项的父链可见。
  */
-function filterTree(nodes, kw) {
+function filterTree(nodes, kw, status) {
   const result = []
   for (const node of nodes || []) {
-    const children = filterTree(node.children, kw)
-    const selfHit =
+    const children = filterTree(node.children, kw, status)
+    const kwHit =
       !kw ||
       (node.name || '').toLowerCase().includes(kw) ||
       (node.code || '').toLowerCase().includes(kw)
-    if (selfHit || children.length) {
+    const statusHit = status === null || status === '' || node.status === status
+    if ((kwHit && statusHit) || children.length) {
       result.push({ ...node, children })
     }
   }
@@ -329,8 +340,20 @@ function filterTree(nodes, kw) {
 }
 
 const filteredCategories = computed(() =>
-  filterTree(categoryTree.value, (categoryKeyword.value || '').trim().toLowerCase())
+  filterTree(
+    categoryTree.value,
+    (categoryKeyword.value || '').trim().toLowerCase(),
+    categoryStatus.value
+  )
 )
+
+/**
+ * 筛选条件一变就换 key 重建表格：el-table 的 default-expand-all 只在挂载时生效，
+ * 数据被筛掉一部分后不会自动重新展开，用户会看到「命中项还折叠着」的假象。
+ */
+watch([categoryKeyword, categoryStatus], () => {
+  categoryTableKey.value += 1
+})
 
 /** 编辑分类时的上级选项：排除自己与自己的后代，否则会被后端判定为环 */
 function pruneSubtree(nodes, excludeId) {
@@ -534,6 +557,7 @@ function onTabChange(name) {
 
 function onRefresh() {
   categoryKeyword.value = ''
+  categoryStatus.value = null
   tagKeyword.value = ''
   tagStatus.value = null
   if (activeTab.value === 'category') {
