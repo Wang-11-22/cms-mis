@@ -1,33 +1,38 @@
 <template>
-  <div>
-    <el-card shadow="never" class="welcome">
-      <div class="welcome-row">
-        <div>
-          <div class="hello">你好，{{ userName }}</div>
-          <div class="sub">
-            <el-tag v-if="roleLabel" size="small" type="success">{{ roleLabel }}</el-tag>
-            <span class="perms">当前账号拥有 {{ permCount }} 项操作权限</span>
-          </div>
+  <div class="dash">
+    <section class="welcome">
+      <div class="left">
+        <h2>你好，{{ userName }}</h2>
+        <div class="meta">
+          <span v-if="roleLabel" class="badge">{{ roleLabel }}</span>
+          <span class="perm">当前账号拥有 {{ permCount }} 项操作权限</span>
         </div>
-        <div class="hint">菜单与按钮均按权限码渲染，接口另由后端 AOP 二次校验</div>
+        <p class="hint">菜单与按钮按权限码渲染，接口另由后端 AOP 二次校验</p>
       </div>
-    </el-card>
+      <div class="right-deco">
+        <span class="dot dot-1"></span>
+        <span class="dot dot-2"></span>
+        <span class="dot dot-3"></span>
+      </div>
+    </section>
 
-    <el-row :gutter="16" class="mt">
-      <el-col v-for="card in cards" :key="card.label" :span="6">
-        <el-card shadow="hover">
-          <div class="card-label">{{ card.label }}</div>
-          <div class="card-value">{{ card.value }}</div>
-        </el-card>
+    <el-row :gutter="16" class="stats">
+      <el-col v-for="card in cards" :key="card.label" :xs="12" :sm="12" :md="6">
+        <div class="stat">
+          <div class="stat-label">{{ card.label }}</div>
+          <div class="stat-value">{{ card.value }}</div>
+        </div>
       </el-col>
     </el-row>
 
-    <el-card class="mt" shadow="never">
-      <template #header>开发提示</template>
-      <p>前端基建已就绪：Vite + Vue 3 + Element Plus + Router + axios。</p>
-      <p>已接入：登录、退出、路由守卫、菜单权限过滤、文章列表。</p>
-      <p>待接入：分类与标签页、审核页、日志页、用户管理页、工作台统计。</p>
-    </el-card>
+    <section class="tips">
+      <h3>开发提示</h3>
+      <ul>
+        <li>前端基建已就绪：Vite + Vue 3 + Element Plus + Router + axios</li>
+        <li>已接入：登录、退出、路由守卫、菜单权限过滤、文章列表</li>
+        <li>待接入：分类与标签页、审核页、日志页、用户管理页、工作台统计</li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -50,12 +55,118 @@ const permCount = computed(() => currentPermissions().length)
 </script>
 
 <style scoped>
-.welcome-row { display: flex; align-items: center; justify-content: space-between; }
-.hello { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
-.sub { display: flex; align-items: center; gap: 10px; }
-.perms { color: #606266; font-size: 13px; }
-.hint { color: #909399; font-size: 12px; }
-.card-label { color: #909399; font-size: 13px; }
-.card-value { font-size: 26px; font-weight: 600; margin-top: 8px; }
-.mt { margin-top: 16px; }
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.welcome {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26px 28px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 14px 34px rgba(122, 128, 172, 0.1);
+  overflow: hidden;
+}
+.welcome h2 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+  color: #2f3350;
+}
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #4250c9;
+  background: rgba(124, 140, 248, 0.16);
+  border: 1px solid rgba(124, 140, 248, 0.26);
+}
+.perm {
+  font-size: 13px;
+  color: #6b7095;
+}
+.hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: rgba(107, 112, 149, 0.78);
+}
+
+.right-deco {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dot {
+  border-radius: 50%;
+  filter: blur(0.4px);
+}
+.dot-1 {
+  width: 46px;
+  height: 46px;
+  background: linear-gradient(150deg, #cbc4f6, #a9b8f8);
+  opacity: 0.85;
+}
+.dot-2 {
+  width: 26px;
+  height: 26px;
+  background: linear-gradient(150deg, #ffd9c6, #f3c2d8);
+}
+.dot-3 {
+  width: 14px;
+  height: 14px;
+  background: linear-gradient(150deg, #bfe0ff, #9fc8f6);
+}
+
+.stats { margin: 0; }
+.stat {
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(122, 128, 172, 0.09);
+  margin-bottom: 16px;
+}
+.stat-label {
+  font-size: 13px;
+  color: #7c81a4;
+}
+.stat-value {
+  margin-top: 10px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #32365a;
+  letter-spacing: 1px;
+}
+
+.tips {
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(122, 128, 172, 0.08);
+}
+.tips h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #32365a;
+}
+.tips ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #5f6488;
+  font-size: 13px;
+  line-height: 2;
+}
 </style>
