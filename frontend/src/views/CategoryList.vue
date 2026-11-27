@@ -105,6 +105,12 @@
               <el-option label="停用" :value="0" />
             </el-select>
           </el-form-item>
+          <el-form-item label="排序">
+            <el-select v-model="tagSort" style="width: 130px">
+              <el-option label="引用次数" value="useCount" />
+              <el-option label="标签名" value="name" />
+            </el-select>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :icon="Plus" @click="openCreateTag">新增标签</el-button>
           </el-form-item>
@@ -326,6 +332,8 @@ const tagRows = ref([])
 const tagKeyword = ref('')
 /** null 表示全部；状态筛选在前端做，因为后端 list 接口只支持 onlyEnabled */
 const tagStatus = ref(null)
+/** 排序方式：后端固定按引用次数降序，按名字找标签时前端自己重排 */
+const tagSort = ref('useCount')
 
 const tagDialogVisible = ref(false)
 const tagSubmitting = ref(false)
@@ -528,14 +536,25 @@ async function loadTags() {
   }
 }
 
-/** 标签关键词与状态都在前端过滤，避免为筛选项新增后端参数 */
+/** 标签关键词、状态与排序都在前端处理，避免为筛选项新增后端参数 */
 const filteredTags = computed(() => {
   const kw = (tagKeyword.value || '').trim().toLowerCase()
-  return tagRows.value.filter((t) => {
+  const list = tagRows.value.filter((t) => {
     const hitName = !kw || (t.name || '').toLowerCase().includes(kw)
     const hitStatus = tagStatus.value === null || t.status === tagStatus.value
     return hitName && hitStatus
   })
+  // 排序用副本之外的新数组，filter 已返回新数组，可以直接原地排
+  if (tagSort.value === 'name') {
+    list.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-CN'))
+  } else {
+    list.sort(
+      (a, b) =>
+        (b.useCount || 0) - (a.useCount || 0) ||
+        (a.name || '').localeCompare(b.name || '', 'zh-CN')
+    )
+  }
+  return list
 })
 
 /**
