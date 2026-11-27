@@ -63,21 +63,32 @@
       </el-form-item>
 
       <el-form-item label="正文" prop="content">
-        <el-input
-          v-model="form.content"
-          type="textarea"
-          :rows="14"
-          placeholder="请输入文章正文"
-        />
+        <div class="editor-wrap">
+          <Toolbar
+            class="editor-toolbar"
+            :editor="editorRef"
+            :default-config="toolbarConfig"
+            mode="default"
+          />
+          <Editor
+            v-model="form.content"
+            class="editor-body"
+            :default-config="editorConfig"
+            mode="default"
+            @on-created="handleCreated"
+          />
+        </div>
       </el-form-item>
     </el-form>
   </el-card>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import '@wangeditor/editor/dist/css/style.css'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { createArticle } from '@/api/article'
 import { getCategoryTree } from '@/api/category'
 import { listTags } from '@/api/tag'
@@ -103,6 +114,31 @@ const form = reactive({
   tagIds: []
 })
 
+/**
+ * wangEditor 实例必须用 shallowRef 存：编辑器对象内部有大量响应式循环引用，
+ * 用 ref 深度代理会拖慢输入并且容易报错。用完要在卸载时 destroy，否则内存泄漏。
+ */
+const editorRef = shallowRef()
+const toolbarConfig = {}
+const editorConfig = { placeholder: '请输入文章正文…' }
+
+function handleCreated(editor) {
+  editorRef.value = editor
+}
+
+onBeforeUnmount(() => {
+  editorRef.value?.destroy()
+})
+
+/** 富文本只判「有没有实际文字」，空编辑器会给 <p><br></p> 这种非空字符串 */
+function plainText(html) {
+  return (html || '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 const rules = {
   title: [
     { required: true, message: '标题不能为空', trigger: 'blur' },
@@ -110,7 +146,17 @@ const rules = {
   ],
   summary: [{ max: 500, message: '摘要不能超过 500 个字符', trigger: 'blur' }],
   categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
-  content: [{ required: true, message: '正文不能为空', trigger: 'blur' }]
+  content: [
+    {
+      validator: (_rule, value, callback) => {
+        if (!plainText(value)) {
+          return callback(new Error('正文不能为空'))
+        }
+        callback()
+      },
+      trigger: 'blur'
+    }
+  ]
 }
 
 /**
@@ -196,5 +242,19 @@ onMounted(() => {
 .header-actions {
   display: flex;
   gap: 8px;
+}
+/* wangEditor 需要明确的容器高度，否则编辑区会塌成一条线 */
+.editor-wrap {
+  width: 100%;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.editor-toolbar {
+  border-bottom: 1px solid #dcdfe6;
+}
+.editor-body {
+  height: 420px;
+  overflow-y: hidden;
 }
 </style>
