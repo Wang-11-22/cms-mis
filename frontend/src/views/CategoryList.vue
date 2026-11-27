@@ -32,6 +32,19 @@
           </el-form-item>
         </el-form>
 
+        <el-alert
+          v-if="categoryError"
+          type="error"
+          :closable="false"
+          class="load-error"
+          show-icon
+        >
+          <template #title>
+            分类数据加载失败（后端未启动或会话已过期）。
+            <el-button link type="primary" @click="loadCategories">重试</el-button>
+          </template>
+        </el-alert>
+
         <el-table
           :key="categoryTableKey"
           v-loading="categoryLoading"
@@ -98,6 +111,19 @@
             <span class="hint">标签按被引用次数降序排列；仍被文章引用的标签不能删除。</span>
           </el-form-item>
         </el-form>
+
+        <el-alert
+          v-if="tagError"
+          type="error"
+          :closable="false"
+          class="load-error"
+          show-icon
+        >
+          <template #title>
+            标签数据加载失败（后端未启动或会话已过期）。
+            <el-button link type="primary" @click="loadTags">重试</el-button>
+          </template>
+        </el-alert>
 
         <el-table v-loading="tagLoading" :data="filteredTags" border stripe style="width: 100%">
           <el-table-column label="标签名" min-width="200">
@@ -256,6 +282,8 @@ const activeTab = ref('category')
 
 // ---------------- 分类状态 ----------------
 const categoryLoading = ref(false)
+/** 加载失败标记：失败时表格会变空，不提示的话看起来像「分类被删光了」 */
+const categoryError = ref(false)
 const categoryTree = ref([])
 const categoryKeyword = ref('')
 /**
@@ -292,6 +320,7 @@ const catRules = {
 
 // ---------------- 标签状态 ----------------
 const tagLoading = ref(false)
+const tagError = ref(false)
 const tagRows = ref([])
 const tagKeyword = ref('')
 /** null 表示全部；状态筛选在前端做，因为后端 list 接口只支持 onlyEnabled */
@@ -310,13 +339,15 @@ const tagRules = {
 
 async function loadCategories() {
   categoryLoading.value = true
+  categoryError.value = false
   try {
     // 始终拉全量树，筛选交给 filteredCategories，保证父子层级不被后端过滤打散
     categoryTree.value = (await getCategoryTree()) || []
     categoryTableKey.value += 1
   } catch {
-    // 拦截器已提示，这里保证表格回到空态
+    // 拦截器已提示，这里额外留下失败标记，供页面上给「重试」入口
     categoryTree.value = []
+    categoryError.value = true
   } finally {
     categoryLoading.value = false
   }
@@ -480,10 +511,12 @@ async function onToggleCategoryStatus(row) {
 
 async function loadTags() {
   tagLoading.value = true
+  tagError.value = false
   try {
     tagRows.value = (await listTags()) || []
   } catch {
     tagRows.value = []
+    tagError.value = true
   } finally {
     tagLoading.value = false
   }
@@ -621,6 +654,9 @@ onMounted(() => {
 }
 .filter-bar {
   margin-bottom: 4px;
+}
+.load-error {
+  margin-bottom: 10px;
 }
 .hint {
   color: #909399;
