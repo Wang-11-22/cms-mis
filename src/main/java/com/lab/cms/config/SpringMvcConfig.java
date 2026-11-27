@@ -8,7 +8,9 @@ import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
 import com.lab.cms.auth.login.interceptor.LoginInterceptor;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.aspectj.lang.annotation.Aspect;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.http.converter.HttpMessageConverter;
@@ -28,12 +30,14 @@ import java.util.List;
  */
 @Configuration
 @EnableWebMvc
+@EnableAspectJAutoProxy(proxyTargetClass = true)
 @ComponentScan(
         basePackages = "com.lab.cms",
         useDefaultFilters = false,
         includeFilters = {
                 @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Controller.class),
-                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class)
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class),
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Aspect.class)
         })
 public class SpringMvcConfig implements WebMvcConfigurer {
 
