@@ -42,7 +42,6 @@ public class ArticleServiceImpl implements ArticleService {
     private static final Logger log = LoggerFactory.getLogger(ArticleServiceImpl.class);
 
     private static final int MAX_PAGE_SIZE = 100;
-    private static final String ADMIN_ROLE = "ADMIN";
 
     private final CmsArticleMapper articleMapper;
     private final CmsArticleAuditMapper articleAuditMapper;
@@ -327,29 +326,38 @@ public class ArticleServiceImpl implements ArticleService {
 
     /**
      * 横向越权校验：只有作者本人或 ADMIN 可改删。
-     * <p>这里只做「是不是自己」的判断；「有没有 article:edit 权限」由切面负责，
-     * 两者职责不重叠。</p>
+     * <p>判定逻辑在 {@link OwnershipGuard}，那里有穷举测试覆盖各种角色组合。
+     * 本方法只负责取出操作人的角色编码——这一步需要查库，放在纯逻辑之外。</p>
      */
     private void ensureCanModify(CmsArticle article, Long operatorId) {
         if (operatorId == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
         }
+        // 作者本人无需查角色，省一次查询（编辑改自己文章是最常见的路径）
         if (operatorId.equals(article.getAuthorId())) {
             return;
         }
-        if (isAdmin(operatorId)) {
-            return;
-        }
-        throw new BusinessException(ErrorCode.FORBIDDEN, "只能操作自己创建的文章");
+        OwnershipGuard.ensureCanModify(article.getAuthorId(), operatorId, roleCodesOf(operatorId));
     }
 
     /**
-     * 判断是否管理员：查库取角色编码，避免把管理员跨作者操作的场景一刀切禁掉。
-     * <p>只在需要跨作者操作时才查，作者本人改自己的文章不会触发这次查询。</p>
+     * 查操作人的角色编码集合。
+     * <p>原实现用 {@code roles.stream()} 直接遍历，若 Mapper 返回 null 会抛空指针。
+     * 这里显式处理 null，返回空集合——{@link OwnershipGuard} 会把空集合按非管理员处理，
+     * 即「查不到角色就拒绝跨作者操作」，宁可多拦一次。</p>
      */
-    private boolean isAdmin(Long userId) {
+    private List<String> roleCodesOf(Long userId) {
         List<SysRole> roles = roleMapper.selectByUserId(userId);
-        return roles.stream().anyMatch(r -> ADMIN_ROLE.equals(r.getRoleCode()));
+        if (roles == null || roles.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<String> codes = new java.util.ArrayList<>(roles.size());
+        for (SysRole role : roles) {
+            if (role != null && role.getRoleCode() != null) {
+                codes.add(role.getRoleCode());
+            }
+        }
+        return codes;
     }
 
     private static String trimToNull(String value) {
