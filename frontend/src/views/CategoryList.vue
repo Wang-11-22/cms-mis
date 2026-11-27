@@ -82,7 +82,7 @@
           </el-table-column>
 
           <template #empty>
-            <el-empty description="暂无分类数据" />
+            <el-empty :description="categoryEmptyText" />
           </template>
         </el-table>
       </el-tab-pane>
@@ -152,7 +152,7 @@
           </el-table-column>
 
           <template #empty>
-            <el-empty description="暂无标签数据" />
+            <el-empty :description="tagEmptyText" />
           </template>
         </el-table>
       </el-tab-pane>
@@ -530,6 +530,24 @@ const filteredTags = computed(() => {
     const hitStatus = tagStatus.value === null || t.status === tagStatus.value
     return hitName && hitStatus
   })
+})
+
+/**
+ * 空表原因要分开说：后端确实没数据，还是被筛选条件挡掉了。
+ * 二者都显示「暂无数据」时，用户会以为数据丢了。
+ */
+const categoryEmptyText = computed(() => {
+  const filtering =
+    !!(categoryKeyword.value || '').trim() ||
+    (categoryStatus.value !== null && categoryStatus.value !== '')
+  return filtering && categoryTree.value.length ? '没有匹配的分类，试试清空筛选条件' : '暂无分类数据'
+})
+
+const tagEmptyText = computed(() => {
+  const filtering =
+    !!(tagKeyword.value || '').trim() ||
+    (tagStatus.value !== null && tagStatus.value !== '')
+  return filtering && tagRows.value.length ? '没有匹配的标签，试试清空筛选条件' : '暂无标签数据'
 })
 
 function resetTagForm() {
