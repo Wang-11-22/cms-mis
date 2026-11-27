@@ -57,10 +57,13 @@
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="210" align="center" fixed="right">
+          <el-table-column label="操作" width="280" align="center" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="openCreateCategory(row)">加子类</el-button>
               <el-button link type="primary" @click="openEditCategory(row)">编辑</el-button>
+              <el-button link :type="row.status === 1 ? 'warning' : 'success'" @click="onToggleCategoryStatus(row)">
+                {{ row.status === 1 ? '停用' : '启用' }}
+              </el-button>
               <el-button link type="danger" @click="onDeleteCategory(row)">删除</el-button>
             </template>
           </el-table-column>
@@ -440,6 +443,36 @@ async function onDeleteCategory(row) {
     await loadCategories()
   } catch {
     // 409 冲突的说明由拦截器展示
+  }
+}
+
+/**
+ * 行内启用/停用。
+ * 后端 PUT 是全量更新（没传的字段按 null 处理），所以必须把原有 name/code/sort/parentId
+ * 一并带回去，只翻 status 那一位，否则会把分类改坏。
+ */
+async function onToggleCategoryStatus(row) {
+  const next = row.status === 1 ? 0 : 1
+  const action = next === 1 ? '启用' : '停用'
+  try {
+    await ElMessageBox.confirm(`确定${action}分类「${row.name}」吗？`, `${action}确认`, {
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  try {
+    await updateCategory(row.id, {
+      parentId: row.parentId ?? 0,
+      name: row.name,
+      code: row.code,
+      sort: row.sort ?? 0,
+      status: next
+    })
+    ElMessage.success(`分类已${action}`)
+    await loadCategories()
+  } catch {
+    // 编码冲突等由拦截器提示
   }
 }
 
