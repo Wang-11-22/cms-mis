@@ -49,7 +49,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Odometer, Document, Files, Checked, User, Tickets
+  Odometer, Document, Files, Checked, User, Tickets, ChatDotRound
 } from '@element-plus/icons-vue'
 import { logout as logoutApi } from '@/api/auth'
 import { clearLoginState, currentUserName, currentRole, hasPermission } from '@/api/session'
@@ -57,7 +57,7 @@ import { clearLoginState, currentUserName, currentRole, hasPermission } from '@/
 const route = useRoute()
 const router = useRouter()
 
-const iconMap = { Odometer, Document, Files, Checked, User, Tickets }
+const iconMap = { Odometer, Document, Files, Checked, User, Tickets, ChatDotRound }
 const loggingOut = ref(false)
 
 const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
