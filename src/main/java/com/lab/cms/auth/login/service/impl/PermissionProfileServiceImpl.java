@@ -8,13 +8,9 @@ import com.lab.cms.auth.mapper.SysPermissionMapper;
 import com.lab.cms.auth.mapper.SysUserMapper;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 权限档案实现。
@@ -35,13 +31,10 @@ public class PermissionProfileServiceImpl implements PermissionProfileService {
     @Override
     public PermissionProfileVO loadProfile(Long userId) {
         List<String> codes = userMapper.selectPermCodesByUserId(userId);
-        Set<String> codeSet = codes == null ? new HashSet<>() : new HashSet<>(codes);
-
-        PermissionProfileVO vo = new PermissionProfileVO();
-        vo.setCodes(codeSet);
-        vo.setModules(new ArrayList<>());
+        // LinkedHashSet 保持查询顺序，前端遍历权限时不因 HashSet 的散列顺序每次变化
+        Set<String> codeSet = codes == null ? new LinkedHashSet<>() : new LinkedHashSet<>(codes);
         if (codeSet.isEmpty()) {
-            return vo;
+            return PermissionProfileAssembler.assemble(codeSet, java.util.Collections.emptyList());
         }
 
         // 只取用户实际拥有的权限点，保持 module、id 排序，便于前端稳定渲染
@@ -51,22 +44,6 @@ public class PermissionProfileServiceImpl implements PermissionProfileService {
                         .orderByAsc(SysPermission::getModule)
                         .orderByAsc(SysPermission::getId));
 
-        Map<String, List<PermissionProfileVO.PermissionItem>> grouped = new LinkedHashMap<>();
-        for (SysPermission perm : owned) {
-            String module = perm.getModule() == null ? "其他" : perm.getModule();
-            PermissionProfileVO.PermissionItem item = new PermissionProfileVO.PermissionItem();
-            item.setPermCode(perm.getPermCode());
-            item.setPermName(perm.getPermName());
-            grouped.computeIfAbsent(module, k -> new ArrayList<>()).add(item);
-        }
-
-        List<PermissionProfileVO.ModuleGroup> modules = grouped.entrySet().stream().map(entry -> {
-            PermissionProfileVO.ModuleGroup group = new PermissionProfileVO.ModuleGroup();
-            group.setModule(entry.getKey());
-            group.setPermissions(entry.getValue());
-            return group;
-        }).collect(Collectors.toList());
-        vo.setModules(modules);
-        return vo;
+        return PermissionProfileAssembler.assemble(codeSet, owned);
     }
 }

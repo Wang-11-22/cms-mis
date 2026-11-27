@@ -10,8 +10,10 @@ import com.lab.cms.auth.mapper.SysRoleMapper;
 import com.lab.cms.content.dto.ArticleDetailVO;
 import com.lab.cms.content.dto.ArticleSaveDTO;
 import com.lab.cms.content.entity.CmsArticle;
+import com.lab.cms.content.entity.CmsArticleAudit;
 import com.lab.cms.content.entity.CmsCategory;
 import com.lab.cms.content.mapper.ArticleListRow;
+import com.lab.cms.content.mapper.CmsArticleAuditMapper;
 import com.lab.cms.content.mapper.CmsArticleMapper;
 import com.lab.cms.content.mapper.CmsCategoryMapper;
 import com.lab.cms.content.service.ArticleService;
@@ -43,15 +45,18 @@ public class ArticleServiceImpl implements ArticleService {
     private static final String ADMIN_ROLE = "ADMIN";
 
     private final CmsArticleMapper articleMapper;
+    private final CmsArticleAuditMapper articleAuditMapper;
     private final CmsCategoryMapper categoryMapper;
     private final TagService tagService;
     private final SysRoleMapper roleMapper;
 
     public ArticleServiceImpl(CmsArticleMapper articleMapper,
+                              CmsArticleAuditMapper articleAuditMapper,
                               CmsCategoryMapper categoryMapper,
                               TagService tagService,
                               SysRoleMapper roleMapper) {
         this.articleMapper = articleMapper;
+        this.articleAuditMapper = articleAuditMapper;
         this.categoryMapper = categoryMapper;
         this.tagService = tagService;
         this.roleMapper = roleMapper;
@@ -189,19 +194,29 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitForAudit(Long id, Long operatorId) {
-        transit(id, operatorId, ArticleStatusMachine.Action.SUBMIT, null);
+        transit(id, operatorId, ArticleStatusMachine.Action.SUBMIT, null, null);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void publish(Long id, Long operatorId) {
-        transit(id, operatorId, ArticleStatusMachine.Action.APPROVE, operatorId);
+    public void publish(Long id, Long operatorId, String remark) {
+        transit(id, operatorId, ArticleStatusMachine.Action.APPROVE, operatorId, remark);
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void offline(Long id, Long operatorId) {
-        transit(id, operatorId, ArticleStatusMachine.Action.OFFLINE, operatorId);
+    public void offline(Long id, Long operatorId, String remark) {
+        transit(id, operatorId, ArticleStatusMachine.Action.OFFLINE, operatorId, remark);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void reject(Long id, Long operatorId, String remark) {
+        // 驳回必须给理由，否则作者收到「已驳回」却不知道改什么
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new BusinessException(ErrorCode.PARAM_ERROR, "请填写驳回意见");
+        }
+        transit(id, operatorId, ArticleStatusMachine.Action.REJECT, operatorId, remark.trim());
     }
 
     @Override
@@ -221,7 +236,8 @@ public class ArticleServiceImpl implements ArticleService {
      *
      * @param auditBy 审核人；为 null 表示非审核动作（如提交审核）
      */
-    private void transit(Long id, Long operatorId, ArticleStatusMachine.Action action, Long auditBy) {
+    private void transit(Long id, Long operatorId, ArticleStatusMachine.Action action,
+                         Long auditBy, String remark) {
         CmsArticle article = requireArticle(id);
         int current = article.getStatus() == null ? CmsArticle.STATUS_DRAFT : article.getStatus();
 
@@ -248,8 +264,39 @@ public class ArticleServiceImpl implements ArticleService {
         if (affected == 0) {
             throw new BusinessException(ErrorCode.CONFLICT, "文章已被他人修改，请刷新后重试");
         }
+
+        // 历史记录与状态更新在同一事务内：状态改了但历史没落，轨迹就断了
+        recordAudit(id, current, next, action, operatorId, remark);
         log.info("文章状态迁移: id={}, {} -> {}, action={}",
                 id, ArticleStatusMachine.statusText(current), ArticleStatusMachine.statusText(next), action);
+    }
+
+    /**
+     * 写入一条审核历史。
+     * <p>写失败不应影响主流程：历史是辅助信息，丢一条比让状态迁移整体回滚更可接受。
+     * 但记录是与状态更新同事务的，若 insert 抛异常仍会回滚——这里刻意不 try-catch，
+     * 因为「状态变了、历史丢了」比「两者一起失败、用户重试」更难排查。</p>
+     *
+     * @param from   迁移前状态
+     * @param to     迁移后状态
+     * @param action 状态机动作
+     * @param remark 审核意见，可为空
+     */
+    private void recordAudit(Long articleId, int from, int to,
+                             ArticleStatusMachine.Action action, Long operatorId, String remark) {
+        Integer auditAction = AuditActionMapping.toAuditAction(action);
+        if (auditAction == null) {
+            // 该动作无对应历史语义，不记录
+            return;
+        }
+        CmsArticleAudit record = new CmsArticleAudit();
+        record.setArticleId(articleId);
+        record.setAction(auditAction);
+        record.setFromStatus(from);
+        record.setToStatus(to);
+        record.setAuditorId(operatorId);
+        record.setRemark(remark);
+        articleAuditMapper.insert(record);
     }
 
     private CmsArticle requireArticle(Long id) {
