@@ -35,6 +35,14 @@ const routes = [
         meta: { title: '文章管理', icon: 'Document', perm: 'article:add' }
       },
       {
+        // 子页面刻意不写 meta.title：MainLayout 是「有 title 就进菜单」的规则，
+        // 写了会让「新建文章」变成侧边栏里的一项。权限仍由 meta.perm 控制。
+        path: 'articles/new',
+        name: 'articleCreate',
+        component: () => import('@/views/ArticleEdit.vue'),
+        meta: { perm: 'article:add' }
+      },
+      {
         path: 'taxonomy',
         name: 'taxonomy',
         component: () => import('@/views/CategoryList.vue'),
