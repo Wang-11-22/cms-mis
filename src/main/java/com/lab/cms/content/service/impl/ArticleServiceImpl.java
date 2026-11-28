@@ -190,24 +190,46 @@ public class ArticleServiceImpl implements ArticleService {
         log.info("删除文章: id={}, operatorId={}", id, operatorId);
     }
 
+    /**
+     * 提交审核：草稿 → 待审。
+     * <p>本动作由作者发起，必须校验归属——否则任意编辑都能把别人的草稿送进审核队列，
+     * 审核员会看到不属于该作者提交的内容，还会污染审核统计。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitForAudit(Long id, Long operatorId) {
+        CmsArticle article = requireArticle(id);
+        ensureCanModify(article, operatorId);
         transit(id, operatorId, ArticleStatusMachine.Action.SUBMIT, null, null);
     }
 
+    /**
+     * 审核通过：待审 → 已发布。
+     * <p>本动作由审核员发起，<b>不校验归属</b>——审核员的职责就是处理他人的稿件，
+     * 若要求作者本人才能通过，审核流程根本无法进行。
+     * 谁能调用由 {@code article:audit} 权限点控制（见 Controller）。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void publish(Long id, Long operatorId, String remark) {
         transit(id, operatorId, ArticleStatusMachine.Action.APPROVE, operatorId, remark);
     }
 
+    /**
+     * 下架：已发布 → 已下架。
+     * <p>与 publish 同理，属于审核/管理动作，由 {@code article:publish} 权限点控制，不校验归属。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void offline(Long id, Long operatorId, String remark) {
         transit(id, operatorId, ArticleStatusMachine.Action.OFFLINE, operatorId, remark);
     }
 
+    /**
+     * 审核驳回：待审 → 草稿。
+     * <p>与 publish 同理属于审核动作，不校验归属（审核员要处理他人稿件），
+     * 但必须防止「自己审自己的文章」——见 {@link #ensureNotSelfAudit}。</p>
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void reject(Long id, Long operatorId, String remark) {
@@ -247,6 +269,12 @@ public class ArticleServiceImpl implements ArticleService {
         }
         int next = ArticleStatusMachine.nextStatus(current, action);
 
+        // 审核类动作不允许作者本人执行：自己写的稿子自己审，
+        // 审核环节就失去意义，且审核历史里会出现「作者 = 审核人」的矛盾记录。
+        if (auditBy != null) {
+            ensureNotSelfAudit(article, operatorId, action);
+        }
+
         CmsArticle update = new CmsArticle();
         update.setId(id);
         update.setStatus(next);
@@ -268,6 +296,31 @@ public class ArticleServiceImpl implements ArticleService {
         recordAudit(id, current, next, action, operatorId, remark);
         log.info("文章状态迁移: id={}, {} -> {}, action={}",
                 id, ArticleStatusMachine.statusText(current), ArticleStatusMachine.statusText(next), action);
+    }
+
+    /**
+     * 禁止作者本人执行审核类动作。
+     * <p>只约束「审核通过」与「驳回」：这两种动作会让文章状态在「作者提交」与
+     * 「审核员判定」之间流转，作者自审等于既当运动员又当裁判。</p>
+     * <p>「下架」不在此列：管理员下架自己写的（或他人写的）文章都是正常运维操作。
+     * 管理员同样受此约束——审核制的意义在于双人复核，与账号特权无关。</p>
+     *
+     * @param article  目标文章
+     * @param operator 操作人
+     * @param action   状态机动作
+     * @throws BusinessException 作者本人执行审核动作时抛 403
+     */
+    private void ensureNotSelfAudit(CmsArticle article, Long operator, ArticleStatusMachine.Action action) {
+        if (action != ArticleStatusMachine.Action.APPROVE
+                && action != ArticleStatusMachine.Action.REJECT) {
+            return;
+        }
+        if (operator != null && operator.equals(article.getAuthorId())) {
+            log.warn("拒绝自审: articleId={}, operatorId={}, action={}",
+                    article.getId(), operator, action);
+            throw new BusinessException(ErrorCode.FORBIDDEN,
+                    "不能审核自己提交的文章，请由其他审核员处理");
+        }
     }
 
     /**
