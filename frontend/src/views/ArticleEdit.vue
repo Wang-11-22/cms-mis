@@ -434,8 +434,25 @@ async function onSave() {
       await router.replace(`/articles/${id}/edit`)
       await loadDetail()
     }
-  } catch {
-    // 拦截器已弹出后端 message（分类不存在、版本冲突 409 等）
+  } catch (error) {
+    // 拦截器已经把后端 message 弹出来了；版本冲突再追加一个「加载最新」的选择
+    const message = error?.message || ''
+    if (message.includes('已被他人修改')) {
+      try {
+        await ElMessageBox.confirm(
+          '这篇文章在你编辑期间已被别人保存。加载最新内容会覆盖你当前未保存的修改。',
+          '版本冲突',
+          {
+            type: 'warning',
+            confirmButtonText: '加载最新',
+            cancelButtonText: '保留我的修改'
+          }
+        )
+        await loadDetail()
+      } catch {
+        // 选择保留：不动表单，用户可自行复制内容后再加载
+      }
+    }
   } finally {
     saving.value = false
   }
