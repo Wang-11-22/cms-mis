@@ -41,6 +41,15 @@
     />
 
     <el-alert
+      v-if="offlineTip"
+      class="audit-tip"
+      type="info"
+      :closable="false"
+      show-icon
+      :title="offlineTip"
+    />
+
+    <el-alert
       v-if="auditTip"
       class="audit-tip"
       :type="detail.status === 0 ? 'warning' : 'info'"
@@ -220,6 +229,17 @@ const auditTip = computed(() =>
 )
 
 const auditTimeText = computed(() => latestRemarkTime.value || detail.value?.auditTime || '')
+
+/**
+ * 已下架没有「重新发布」入口——后端状态机里有 REPUBLISH（已下架 → 已发布），
+ * 但没有任何接口能触发它（/approve 对已下架直接 409）。所以这里如实提示，
+ * 避免用户以为保存一下文章就自动恢复发布了。
+ */
+const offlineTip = computed(() =>
+  detail.value?.status === 3
+    ? '已下架文章仍可修改内容；但后端目前的接口不支持「重新发布」，保存后状态保持已下架。'
+    : ''
+)
 
 /** 后端 LocalDateTime 序列化为 'yyyy-MM-dd HH:mm:ss' */
 function formatTime(value) {
