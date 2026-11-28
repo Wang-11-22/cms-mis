@@ -143,5 +143,27 @@ check('renewSession 调用 /api/auth/me 并重置提示', async () => {
   assert.strictEqual(called, '/api/auth/me')
 })
 
+check('解绑回调（传 null）后不再提示', () => {
+  resetSessionTracker()
+  let count = 0
+  onSessionWarning(() => { count++ })
+  trackSession({ 'x-session-remaining': '200' })
+  assert.strictEqual(count, 1)
+
+  // 组件卸载时解绑，避免重复注册后一次提示弹两次
+  onSessionWarning(null)
+  resetSessionTracker()
+  trackSession({ 'x-session-remaining': '150' })
+  assert.strictEqual(count, 1, '解绑后不应再触发回调')
+})
+
+check('未注册回调时不报错', () => {
+  resetSessionTracker()
+  onSessionWarning(null)
+  // 没有 handler 时触发提示不应抛异常
+  trackSession({ 'x-session-remaining': '100' })
+  assert.strictEqual(currentRemaining(), 100)
+})
+
 console.log(`\n通过 ${passed} 项，失败 ${failed} 项`)
 process.exitCode = failed === 0 ? 0 : 1
