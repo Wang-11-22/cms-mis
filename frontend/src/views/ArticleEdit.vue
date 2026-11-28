@@ -10,11 +10,17 @@
         </div>
         <div class="header-actions">
           <el-button @click="goBack">返回列表</el-button>
-          <el-button :disabled="readonly" type="primary" :loading="saving" @click="onSave">
+          <el-button
+            v-if="canSaveByPerm"
+            :disabled="readonly"
+            type="primary"
+            :loading="saving"
+            @click="onSave"
+          >
             保存
           </el-button>
           <el-button
-            v-if="canSubmit"
+            v-if="canSubmit && canSubmitByPerm"
             type="success"
             :loading="submitting"
             @click="onSubmitAudit"
@@ -79,9 +85,14 @@
           placeholder="可选，按需选择"
           style="width: 480px"
         >
-          <el-option v-for="tag in tagOptions" :key="tag.id" :label="tag.name" :value="tag.id">
+          <el-option
+            v-for="tag in tagOptions"
+            :key="tag.id"
+            :label="tagOptionLabel(tag)"
+            :value="tag.id"
+          >
             <span :style="tagDotStyle(tag.color)">●</span>
-            {{ tag.name }}
+            {{ tagOptionLabel(tag) }}
           </el-option>
         </el-select>
       </el-form-item>
@@ -116,6 +127,7 @@ import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import { createArticle, getArticleDetail, submitArticle, updateArticle } from '@/api/article'
 import { getCategoryTree } from '@/api/category'
 import { listTags } from '@/api/tag'
+import { hasPermission } from '@/api/session'
 
 /**
  * 文章编辑页（新建与编辑共用）。
@@ -167,6 +179,16 @@ const readonlyTip = computed(() => {
 
 /** 只有草稿能送审 */
 const canSubmit = computed(() => isEdit.value && detail.value?.status === 0)
+
+/**
+ * 按钮按权限码显示，和列表页把「删除」按 article:delete 显示的做法保持一致。
+ * 这只是展示控制——真正的鉴权在后端切面，前端隐藏按钮挡不住直接调接口。
+ */
+const canSaveByPerm = computed(() =>
+  isEdit.value ? hasPermission('article:edit') : hasPermission('article:add')
+)
+
+const canSubmitByPerm = computed(() => hasPermission('article:publish'))
 
 const STATUS_TAG_TYPE = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
 const statusTagType = computed(() => STATUS_TAG_TYPE[detail.value?.status] ?? 'info')
@@ -239,10 +261,17 @@ async function loadCategoryOptions() {
 
 async function loadTagOptions() {
   try {
-    tagOptions.value = (await listTags(true)) || []
+    // 取全量标签而不是只取启用：文章可能绑着后来被停用的标签，
+    // 若下拉里没有该选项，el-select 只能把原始 id 当标签显示出来（联调实测）。
+    tagOptions.value = (await listTags(false)) || []
   } catch {
     tagOptions.value = []
   }
+}
+
+/** 停用标签加后缀，让「为什么这个标签选不了」一眼可见 */
+function tagOptionLabel(tag) {
+  return tag.status === 1 ? tag.name : `${tag.name}（已停用）`
 }
 
 function tagDotStyle(color) {
