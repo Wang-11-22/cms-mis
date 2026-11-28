@@ -84,6 +84,34 @@
       />
     </div>
   </el-card>
+
+  <el-drawer v-model="detailVisible" title="日志详情" size="560px">
+    <el-descriptions v-if="detail" :column="1" border size="small">
+      <el-descriptions-item label="日志 ID">{{ detail.id }}</el-descriptions-item>
+      <el-descriptions-item label="时间">{{ detail.createTime }}</el-descriptions-item>
+      <el-descriptions-item label="模块 / 操作">{{ detail.module }} / {{ detail.operation }}</el-descriptions-item>
+      <el-descriptions-item label="操作人">
+        {{ detail.username || '—' }}（ID {{ detail.userId ?? '—' }}）
+      </el-descriptions-item>
+      <el-descriptions-item label="请求方法">{{ detail.method || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="接口地址">{{ detail.requestUri || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="来源 IP">{{ detail.ip || '—' }}</el-descriptions-item>
+      <el-descriptions-item label="耗时">
+        {{ detail.costMs != null ? detail.costMs + ' ms' : '—' }}
+      </el-descriptions-item>
+      <el-descriptions-item label="结果">
+        <el-tag :type="detail.success === 1 ? 'success' : 'danger'" size="small">
+          {{ detail.success === 1 ? '成功' : '失败' }}
+        </el-tag>
+      </el-descriptions-item>
+      <el-descriptions-item label="请求参数">
+        <pre class="code-block">{{ detail.params || '（无）' }}</pre>
+      </el-descriptions-item>
+      <el-descriptions-item v-if="detail.errorMsg" label="失败原因">
+        <pre class="code-block error">{{ detail.errorMsg }}</pre>
+      </el-descriptions-item>
+    </el-descriptions>
+  </el-drawer>
 </template>
 
 <script setup>
@@ -159,6 +187,15 @@ function onSizeChange() {
   loadLogs()
 }
 
+/* ===== 详情抽屉 ===== */
+const detailVisible = ref(false)
+const detail = ref(null)
+
+function onDetail(row) {
+  detail.value = row
+  detailVisible.value = true
+}
+
 onMounted(() => {
   loadModules()
   loadLogs()
@@ -185,5 +222,21 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 14px;
+}
+.code-block {
+  margin: 0;
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px 10px;
+  background: #f5f7fa;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.code-block.error {
+  background: #fef0f0;
+  color: #f56c6c;
 }
 </style>
