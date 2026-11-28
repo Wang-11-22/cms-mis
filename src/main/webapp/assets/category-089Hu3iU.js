@@ -1,1 +1,0 @@
-import{O as t}from"./index-CKyvzJIF.js";function o(){return t.get("/api/content/categories/tree")}function a(e){return t.post("/api/content/categories",e)}function c(e,r){return t.put(`/api/content/categories/${e}`,r)}function i(e){return t.delete(`/api/content/categories/${e}`)}export{a as c,i as d,o as g,c as u};
