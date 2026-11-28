@@ -119,8 +119,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import '@wangeditor/editor/dist/css/style.css'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
@@ -206,6 +206,7 @@ function handleCreated(editor) {
 }
 
 onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   editorRef.value?.destroy()
 })
 
@@ -295,6 +296,7 @@ async function loadDetail() {
     form.categoryId = data.categoryId ?? null
     form.tagIds = (data.tags || []).map((t) => t.id)
     form.version = data.version ?? null
+    await markClean()
   } catch {
     // 拦截器已提示（文章不存在会走 404 分支）
   } finally {
@@ -310,6 +312,39 @@ function buildPayload() {
     categoryId: form.categoryId,
     tagIds: form.tagIds
   }
+}
+
+/**
+ * 未保存检测：拿当前表单和「最后一次落盘时的快照」比。
+ * 快照在 nextTick 之后才取，因为 wangEditor 接管 v-model 后会把 HTML 规范化一次
+ * （补属性、合并标签），过早取快照会让页面刚打开就显示「未保存」。
+ */
+const savedSnapshot = ref('')
+const isDirty = computed(() => JSON.stringify(buildPayload()) !== savedSnapshot.value)
+
+async function markClean() {
+  await nextTick()
+  savedSnapshot.value = JSON.stringify(buildPayload())
+}
+
+/** 富文本编辑器会吃掉 Ctrl+S 之外的行为，这里只拦路由离开 */
+onBeforeRouteLeave(async () => {
+  if (!isDirty.value || readonly.value) return true
+  try {
+    await ElMessageBox.confirm('有未保存的修改，离开后会丢失。确定离开吗？', '未保存提醒', {
+      type: 'warning'
+    })
+    return true
+  } catch {
+    return false
+  }
+})
+
+/** 关标签页/刷新浏览器的兜底提示，浏览器会给默认文案 */
+function handleBeforeUnload(event) {
+  if (!isDirty.value || readonly.value) return
+  event.preventDefault()
+  event.returnValue = ''
 }
 
 async function onSave() {
@@ -337,8 +372,7 @@ async function onSave() {
   }
 }
 
-/** 提交审核：草稿 → 待审，需要 article:publish 权限 */
-async function onSubmitAudit() {
+/** 提交审核：草稿 → 待审，需要 article:publish 权限 */async function onSubmitAudit() {
   try {
     await ElMessageBox.confirm(
       '提交后文章进入「待审」，审核完成前不能再编辑。确定提交吗？',
@@ -363,6 +397,8 @@ async function onSubmitAudit() {
 }
 
 onMounted(() => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
+  markClean()
   loadCategoryOptions()
   loadTagOptions()
   loadDetail()
