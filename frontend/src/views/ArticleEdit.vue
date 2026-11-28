@@ -40,6 +40,18 @@
       :title="readonlyTip"
     />
 
+    <el-alert
+      v-if="auditTip"
+      class="audit-tip"
+      :type="detail.status === 0 ? 'warning' : 'info'"
+      :closable="false"
+      show-icon
+    >
+      <template #title>
+        最近审核意见（{{ formatTime(auditTimeText) }}）：{{ auditTip }}
+      </template>
+    </el-alert>
+
     <el-form ref="formRef" :model="form" :rules="rules" label-width="90px" :disabled="readonly">
       <el-form-item label="标题" prop="title">
         <el-input
@@ -128,6 +140,7 @@ import { createArticle, getArticleDetail, submitArticle, updateArticle } from '@
 import { getCategoryTree } from '@/api/category'
 import { listTags } from '@/api/tag'
 import { hasPermission } from '@/api/session'
+import { getAuditTimeline } from '@/api/review'
 
 /**
  * 文章编辑页（新建与编辑共用）。
@@ -192,6 +205,41 @@ const canSubmitByPerm = computed(() => hasPermission('article:publish'))
 
 const STATUS_TAG_TYPE = { 0: 'info', 1: 'warning', 2: 'success', 3: 'danger' }
 const statusTagType = computed(() => STATUS_TAG_TYPE[detail.value?.status] ?? 'info')
+
+/**
+ * 最近一次审核意见。
+ * 这里优先读审核历史而不是文章表的 auditRemark：联调发现「通过」会把意见写进
+ * cms_article.audit_remark，而「驳回」只写进 cms_article_audit 历史表、文章表留空，
+ * 而驳回恰恰是作者最需要看到理由的场景，所以取两边谁有就用谁。
+ */
+const latestRemark = ref('')
+const latestRemarkTime = ref('')
+
+const auditTip = computed(() =>
+  (latestRemark.value || detail.value?.auditRemark || '').trim()
+)
+
+const auditTimeText = computed(() => latestRemarkTime.value || detail.value?.auditTime || '')
+
+/** 后端 LocalDateTime 序列化为 'yyyy-MM-dd HH:mm:ss' */
+function formatTime(value) {
+  if (!value) return '—'
+  return String(value).replace('T', ' ').slice(0, 19)
+}
+
+/** 审核历史按时间正序返回，取最后一条带意见的 */
+async function loadLatestRemark(id) {
+  try {
+    const list = await getAuditTimeline(id)
+    const withRemark = (list || []).filter((r) => (r.remark || '').trim())
+    const last = withRemark[withRemark.length - 1]
+    latestRemark.value = last ? last.remark.trim() : ''
+    latestRemarkTime.value = last ? last.createTime : ''
+  } catch {
+    latestRemark.value = ''
+    latestRemarkTime.value = ''
+  }
+}
 
 /**
  * wangEditor 实例必须用 shallowRef 存：编辑器对象内部有大量响应式循环引用，
@@ -297,6 +345,7 @@ async function loadDetail() {
     form.tagIds = (data.tags || []).map((t) => t.id)
     form.version = data.version ?? null
     await markClean()
+    await loadLatestRemark(editingId.value)
   } catch {
     // 拦截器已提示（文章不存在会走 404 分支）
   } finally {
@@ -427,6 +476,9 @@ onMounted(() => {
   margin-top: 1px;
 }
 .readonly-tip {
+  margin-bottom: 14px;
+}
+.audit-tip {
   margin-bottom: 14px;
 }
 .header-actions {
