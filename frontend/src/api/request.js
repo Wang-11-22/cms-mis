@@ -40,6 +40,11 @@ request.interceptors.response.use(
     if (body && typeof body.code !== 'undefined' && body.code !== 200) {
       if (body.code === 401) {
         gotoLogin(body.message)
+      } else if (body.code === 403) {
+        // 后端业务异常统一返回 HTTP 200 + body.code，
+        // 403 必须在这里处理，否则会落到下面的 else 弹后端原始文案。
+        // 这一段之前是缺失的：无权限时提示不统一，且无法区分「没权限」与「其他失败」。
+        ElMessage.error(body.message || '没有权限执行该操作')
       } else {
         ElMessage.error(body.message || '请求失败')
       }
@@ -51,9 +56,10 @@ request.interceptors.response.use(
   (error) => {
     const status = error.response?.status
     const bodyCode = error.response?.data?.code
+    // 两种形态都要兼容：拦截器返回 HTTP 200+code=401，容器层异常返回真实 HTTP 状态码
     if (status === 401 || bodyCode === 401) {
       gotoLogin('登录已过期，请重新登录')
-    } else if (status === 403) {
+    } else if (status === 403 || bodyCode === 403) {
       ElMessage.error('没有权限执行该操作')
     } else {
       ElMessage.error(error.response?.data?.message || '网络异常，请稍后重试')
