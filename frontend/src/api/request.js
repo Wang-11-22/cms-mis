@@ -2,6 +2,7 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import router from '@/router'
 import { clearLoginState } from '@/api/session'
+import { resetSessionTracker, trackSession } from '@/api/sessionTracker'
 
 /**
  * 统一 axios 实例。
@@ -19,6 +20,8 @@ let redirecting = false
 /** 未登录：清缓存并跳登录页，避免多请求同时弹多条提示 */
 function gotoLogin(message) {
   clearLoginState()
+  // 会话已失效，重置续期跟踪，避免下次登录前仍处于"已提示"状态
+  resetSessionTracker()
   if (redirecting) return
   redirecting = true
   ElMessage.warning(message || '请先登录')
@@ -31,6 +34,8 @@ function gotoLogin(message) {
 
 request.interceptors.response.use(
   (response) => {
+    // 先看会话剩余时间：后端在响应头里带 X-Session-Remaining
+    trackSession(response.headers)
     const body = response.data
     if (body && typeof body.code !== 'undefined' && body.code !== 200) {
       if (body.code === 401) {
