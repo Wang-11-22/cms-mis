@@ -55,7 +55,7 @@ const routes = [
       {
         path: 'users',
         name: 'users',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/UserList.vue'),
         meta: { title: '用户管理', icon: 'User', perm: 'user:manage' }
       },
       {
