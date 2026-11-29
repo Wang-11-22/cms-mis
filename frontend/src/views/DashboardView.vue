@@ -16,11 +16,12 @@
       </div>
     </section>
 
-    <el-row :gutter="16" class="stats">
+    <el-row :gutter="16" class="stats" v-loading="loading">
       <el-col v-for="card in cards" :key="card.label" :xs="12" :sm="12" :md="6">
         <div class="stat">
           <div class="stat-label">{{ card.label }}</div>
           <div class="stat-value">{{ card.value }}</div>
+          <div v-if="card.hint" class="stat-hint">{{ card.hint }}</div>
         </div>
       </el-col>
     </el-row>
@@ -37,15 +38,40 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { currentPermissions, currentRole, currentUserName } from '@/api/session'
+import { getStatsOverview } from '@/api/stats'
 
-const cards = [
-  { label: '文章总数', value: '-' },
-  { label: '待审核', value: '-' },
-  { label: '用户数', value: '-' },
-  { label: '今日发布', value: '-' }
-]
+const loading = ref(false)
+const stats = ref(null)
+
+function fmt(value) {
+  return value === null || value === undefined ? '-' : value
+}
+
+const cards = computed(() => [
+  { label: '文章总数', value: fmt(stats.value?.articleTotal) },
+  { label: '待审核', value: fmt(stats.value?.pendingCount) },
+  {
+    label: '用户数',
+    value: fmt(stats.value?.userCount),
+    hint: stats.value && stats.value.userCountVisible === false ? '无查看权限' : ''
+  },
+  { label: '今日发布', value: fmt(stats.value?.todayPublished) }
+])
+
+onMounted(loadStats)
+
+async function loadStats() {
+  loading.value = true
+  try {
+    stats.value = await getStatsOverview()
+  } catch {
+    // 拦截器已提示；保留占位符
+  } finally {
+    loading.value = false
+  }
+}
 
 const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
 
@@ -147,6 +173,11 @@ const permCount = computed(() => currentPermissions().length)
   font-weight: 700;
   color: #32365a;
   letter-spacing: 1px;
+}
+.stat-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9aa0c0;
 }
 
 .tips {
