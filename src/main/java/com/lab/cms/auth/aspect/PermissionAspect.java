@@ -35,7 +35,7 @@ public class PermissionAspect {
 
     private static final Logger log = LoggerFactory.getLogger(PermissionAspect.class);
 
-    @Around("@annotation(com.lab.cms.auth.aspect.RequirePermission)")
+    @Around("@annotation(com.lab.cms.auth.aspect.RequirePermission) || @within(com.lab.cms.auth.aspect.RequirePermission)")
     public Object checkPermission(ProceedingJoinPoint joinPoint) throws Throwable {
         RequirePermission required = findAnnotation(joinPoint);
         if (required == null) {

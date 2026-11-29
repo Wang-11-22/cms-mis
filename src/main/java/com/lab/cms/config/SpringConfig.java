@@ -11,6 +11,7 @@ import com.lab.cms.common.MyMetaObjectHandler;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Value;
+import org.aspectj.lang.annotation.Aspect;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +39,8 @@ import javax.sql.DataSource;
         basePackages = "com.lab.cms",
         excludeFilters = {
                 @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Controller.class),
-                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class)
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class),
+                @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Aspect.class)
         })
 @MapperScan({
         "com.lab.cms.auth.mapper",
@@ -46,7 +48,7 @@ import javax.sql.DataSource;
         "com.lab.cms.log.mapper"
 })
 @EnableTransactionManagement
-@EnableAspectJAutoProxy(proxyTargetClass = true)
+// AOP 代理移到 SpringMvcConfig：切面需要代理 @Controller，而 BeanPostProcessor 只在定义它的容器内生效
 public class SpringConfig {
 
     /** 保证 @Value("${jdbc.xxx}") 能与 jdbc.properties 一起工作 */
