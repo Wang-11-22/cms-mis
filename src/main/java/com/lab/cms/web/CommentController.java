@@ -2,6 +2,7 @@ package com.lab.cms.web;
 
 import com.lab.cms.auth.aspect.RequirePermission;
 import com.lab.cms.auth.login.PermConstants;
+import com.lab.cms.auth.login.security.RateLimit;
 import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.comment.dto.CommentAuditDTO;
@@ -45,8 +46,10 @@ public class CommentController {
 
     /**
      * 发表评论。
+     * <p>限流按用户：评论是刷屏与灌水的重灾区，同一用户一分钟 5 条足够正常交流。</p>
      */
     @PostMapping
+    @RateLimit(count = 5, seconds = 60, key = RateLimit.Key.USER, message = "评论过于频繁，请稍后再试")
     public Result<Long> create(@Valid @RequestBody CommentCreateDTO dto, HttpServletRequest request) {
         return Result.ok(commentService.create(dto, resolveClientIp(request)));
     }
@@ -112,8 +115,11 @@ public class CommentController {
 
     /**
      * 点赞，返回最新点赞数。
+     * <p>限流按「用户 + 接口」：点赞是最容易被脚本刷的接口，
+     * 正常用户一分钟点赞十几条已属频繁，20 次足够；按接口计数避免与其他接口共用配额。</p>
      */
     @PostMapping("/{id:\\d+}/like")
+    @RateLimit(count = 20, seconds = 60, key = RateLimit.Key.USER_AND_API, message = "操作过于频繁，请稍后再试")
     public Result<Integer> like(@PathVariable("id") Long id) {
         return Result.ok(commentService.like(id));
     }
