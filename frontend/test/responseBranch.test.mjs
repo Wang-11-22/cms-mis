@@ -109,5 +109,20 @@ check('401 不允许被判定为 forbidden（否则无法引导重新登录）',
   assert.notStrictEqual(classifyHttpError(401, undefined), 'forbidden')
 })
 
+// ---------- 限流拒绝（409）的处理 ----------
+
+check('限流 409 走普通错误分支，不做登录跳转', () => {
+  // 后端限流复用 409（ErrorCode.CONFLICT），message 形如「操作过于频繁，请稍后再试」。
+  // 它既不该让用户重新登录，也不该提示「没有权限」——直接展示后端文案即可。
+  assert.strictEqual(classifyBodyCode(409), 'error')
+  assert.strictEqual(classifyHttpError(409, undefined), 'error')
+  assert.strictEqual(classifyHttpError(200, 409), 'error')
+})
+
+check('409 不应被误判为 login 或 forbidden', () => {
+  assert.notStrictEqual(classifyBodyCode(409), 'login')
+  assert.notStrictEqual(classifyBodyCode(409), 'forbidden')
+})
+
 console.log(`\n通过 ${passed} 项，失败 ${failed} 项`)
 process.exitCode = failed === 0 ? 0 : 1

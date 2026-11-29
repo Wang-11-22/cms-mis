@@ -46,6 +46,9 @@ request.interceptors.response.use(
         // 这一段之前是缺失的：无权限时提示不统一，且无法区分「没权限」与「其他失败」。
         ElMessage.error(body.message || '没有权限执行该操作')
       } else {
+        // 限流拒绝返回 409，消息里已说明「过于频繁」，直接展示后端文案即可。
+        // 不再单独分支：限流与其他业务冲突（如数据冲突）共用 409，
+        // 但两者的 message 都是面向用户可读的，无需前端区分。
         ElMessage.error(body.message || '请求失败')
       }
       return Promise.reject(new Error(body.message || '请求失败'))
