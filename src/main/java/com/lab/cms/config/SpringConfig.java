@@ -45,7 +45,8 @@ import javax.sql.DataSource;
 @MapperScan({
         "com.lab.cms.auth.mapper",
         "com.lab.cms.content.mapper",
-        "com.lab.cms.log.mapper"
+        "com.lab.cms.log.mapper",
+        "com.lab.cms.attachment.mapper"
 })
 @EnableTransactionManagement
 // AOP 代理移到 SpringMvcConfig：切面需要代理 @Controller，而 BeanPostProcessor 只在定义它的容器内生效
