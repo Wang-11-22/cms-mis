@@ -3,6 +3,7 @@ package com.lab.cms.content.controller;
 import com.lab.cms.auth.aspect.RequirePermission;
 import com.lab.cms.auth.login.PermConstants;
 import com.lab.cms.common.Result;
+import com.lab.cms.log.annotation.OperLog;
 import com.lab.cms.content.dto.TagSaveDTO;
 import com.lab.cms.content.entity.CmsTag;
 import com.lab.cms.content.service.TagService;
@@ -48,6 +49,7 @@ public class TagController {
 
     /** 新增标签 */
     @PostMapping
+    @OperLog(module = "标签管理", operation = "新增标签")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Long> create(@Valid @RequestBody TagSaveDTO dto) {
         dto.setId(null);
@@ -56,6 +58,7 @@ public class TagController {
 
     /** 更新标签 */
     @PutMapping("/{id}")
+    @OperLog(module = "标签管理", operation = "编辑标签")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody TagSaveDTO dto) {
         dto.setId(id);
@@ -65,6 +68,7 @@ public class TagController {
 
     /** 删除标签；仍被文章引用时返回 409 */
     @DeleteMapping("/{id}")
+    @OperLog(module = "标签管理", operation = "删除标签")
     @RequirePermission(PermConstants.CATEGORY_MANAGE)
     public Result<Void> delete(@PathVariable Long id) {
         tagService.delete(id);
