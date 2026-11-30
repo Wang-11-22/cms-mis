@@ -67,8 +67,16 @@ export function trackSession(headers) {
  */
 export function renewSession(request) {
   // /api/auth/me 是最轻量的接口，且必然刷新会话活跃时间
-  return request.get('/api/auth/me').then(() => {
+  return request.get('/api/auth/me').then((data) => {
     warned = false
+    // 关键：把本地记录的剩余时间一并清掉。
+    // 响应头经 axios 拦截器已调用 trackSession 更新过一次；但如果服务端某种原因
+    // 未返回该头（如反向代理丢弃自定义头），remainingSeconds 仍是旧的「200 秒」，
+    // 用户续期后一刷新页面又会看到「即将过期」，误以为续期没生效。
+    // 置为 null 表示「未知」，后续请求会重新从响应头取值。
+    if (remainingSeconds !== null && remainingSeconds <= WARN_THRESHOLD_SECONDS) {
+      remainingSeconds = null
+    }
     return true
   })
 }
