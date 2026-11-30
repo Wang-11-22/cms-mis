@@ -222,7 +222,9 @@ public class RateLimitAspectTest {
             }
         }
         // 被拒 10 次后，窗口内计数仍应只是 2（key 形如 user:2）
-        assertEquals(2, limiter.currentCount("user:2", 60));
+        // 键格式为 user:{id}:{类名}.{方法名}（修正后已带接口名）
+        String key = "user:2:" + Target.class.getSimpleName() + ".userLimited";
+        assertEquals(2, limiter.currentCount(key, 60));
     }
 
     // ---------- 工具方法 ----------

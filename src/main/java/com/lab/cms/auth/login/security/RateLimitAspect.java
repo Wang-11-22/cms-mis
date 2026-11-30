@@ -98,8 +98,14 @@ public class RateLimitAspect {
             case USER:
             default: {
                 Long userId = currentUserId(request);
-                // 未登录退化为 IP：「谁」拿不到时只能按来源限，总比不限好
-                return userId != null ? "user:" + userId : "ip:" + clientIp(request);
+                // 修正：键必须带接口名。
+                // 原实现只有 "user:{id}"，导致同一用户在不同接口间共享配额——
+                // 发完 10 篇文章后连评论都发不出去，两个无关功能互相牵连。
+                // 现在与 USER_AND_API 实质等价，保留该枚举值是为了语义清晰
+                // （「按用户限」比「按用户加接口限」更贴近调用方的表达意图）。
+                return userId != null
+                        ? "user:" + userId + ":" + api
+                        : "ip:" + clientIp(request) + ":" + api;
             }
         }
     }
