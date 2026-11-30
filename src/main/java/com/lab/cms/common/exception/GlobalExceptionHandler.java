@@ -8,6 +8,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -51,6 +53,20 @@ public class GlobalExceptionHandler {
                 .map(ConstraintViolation::getMessage)
                 .collect(Collectors.joining("；"));
         return Result.fail(ErrorCode.PARAM_ERROR, message);
+    }
+
+    /** 上传文件超过限制：客户端错误，返回 400 而不是 500 */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public Result<Void> handleMaxUpload(MaxUploadSizeExceededException ex) {
+        log.warn("上传文件超过限制: {}", ex.getMessage());
+        return Result.fail(ErrorCode.PARAM_ERROR, "文件超过大小限制，单文件不超过 15MB");
+    }
+
+    /** 其它 multipart 解析异常（如请求体不是 multipart） */
+    @ExceptionHandler(MultipartException.class)
+    public Result<Void> handleMultipart(MultipartException ex) {
+        log.warn("multipart 解析失败: {}", ex.getMessage());
+        return Result.fail(ErrorCode.PARAM_ERROR, "上传请求格式错误，请使用 multipart/form-data");
     }
 
     @ExceptionHandler(Exception.class)
