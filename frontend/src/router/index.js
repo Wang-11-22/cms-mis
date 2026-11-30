@@ -61,7 +61,7 @@ const routes = [
       {
         path: 'logs',
         name: 'logs',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/LogList.vue'),
         meta: { title: '日志管理', icon: 'Tickets', perm: 'log:view' }
       }
     ]
