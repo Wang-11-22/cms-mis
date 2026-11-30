@@ -73,12 +73,20 @@ public class SpringConfig {
         ds.setUrl(url);
         ds.setUsername(username);
         ds.setPassword(password);
-        ds.setInitialSize(2);
-        ds.setMinIdle(2);
+        // 启动阶段不强制建连：MySQL 尚未就绪时也能完成容器启动。
+        // 否则 init 失败会让连接池进入 failContinuous 状态（creating=0），只能重启恢复。
+        ds.setInitialSize(0);
+        ds.setMinIdle(0);
         ds.setMaxActive(10);
         ds.setMaxWait(5000);
+        // 借出前校验 + 失败重试：MySQL 重启后连接池可自动恢复
         ds.setValidationQuery("SELECT 1");
         ds.setTestWhileIdle(true);
+        ds.setTestOnBorrow(true);
+        ds.setKeepAlive(true);
+        ds.setBreakAfterAcquireFailure(false);
+        ds.setConnectionErrorRetryAttempts(3);
+        ds.setTimeBetweenConnectErrorMillis(1000);
         return ds;
     }
 
