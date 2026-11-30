@@ -1,6 +1,7 @@
 package com.lab.cms.web;
 
 import com.lab.cms.auth.aspect.RequirePermission;
+import com.lab.cms.log.annotation.OperLog;
 import com.lab.cms.auth.login.PermConstants;
 import com.lab.cms.auth.login.security.RateLimit;
 import com.lab.cms.common.PageResult;
@@ -96,6 +97,7 @@ public class CommentController {
      */
     @PutMapping("/{id:\\d+}/audit")
     @RequirePermission(PermConstants.ARTICLE_AUDIT)
+    @OperLog(module = "评论管理", operation = "审核评论")
     public Result<Void> audit(@PathVariable("id") Long id, @Valid @RequestBody CommentAuditDTO dto) {
         commentService.audit(id, dto.getStatus());
         return Result.ok();
@@ -108,6 +110,7 @@ public class CommentController {
      */
     @DeleteMapping("/{id:\\d+}")
     @RequirePermission(PermConstants.ARTICLE_DELETE)
+    @OperLog(module = "评论管理", operation = "删除评论")
     public Result<Void> delete(@PathVariable("id") Long id) {
         commentService.delete(id);
         return Result.ok();
