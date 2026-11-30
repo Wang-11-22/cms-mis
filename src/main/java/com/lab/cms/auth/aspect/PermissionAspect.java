@@ -10,6 +10,7 @@ import org.aspectj.lang.annotation.Aspect;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -31,7 +32,15 @@ import java.util.Set;
  */
 @Aspect
 @Component
+@Order(PermissionAspect.ORDER)
 public class PermissionAspect {
+
+    /**
+     * 切面优先级：数值越小越先执行。
+     * <p>权限校验排在限流之后（{@code RateLimitAspect.ORDER = 50}）：
+     * 频率保护应先于身份判定生效，否则无权限请求可绕过限流配额消耗。</p>
+     */
+    public static final int ORDER = 100;
 
     private static final Logger log = LoggerFactory.getLogger(PermissionAspect.class);
 
