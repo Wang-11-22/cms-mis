@@ -5,6 +5,7 @@ import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.LoginUserVO;
 import com.lab.cms.auth.login.SessionHint;
 import com.lab.cms.auth.login.SessionPolicy;
+import com.lab.cms.auth.login.security.RateLimit;
 import com.lab.cms.auth.login.dto.LoginDTO;
 import com.lab.cms.auth.login.dto.PermissionProfileVO;
 import com.lab.cms.auth.login.dto.RegisterDTO;
@@ -50,8 +51,14 @@ public class AuthController {
 
     /**
      * 登录。成功后重建会话（防会话固定攻击），设置空闲超时并写入用户快照。
+     *
+     * <p>限流按 IP：登录时必然还没有登录态，按用户计数无从谈起。
+     * 每分钟 10 次覆盖正常人手误重试，同时挡住脚本爆破。
+     * 与失败锁定是两层防护——锁定针对「同一账号被多次试错」，
+     * 限流针对「同一来源的频率」，攻击者换账号时只有限流能拦住。</p>
      */
     @PostMapping("/login")
+    @RateLimit(count = 10, seconds = 60, key = RateLimit.Key.IP, message = "登录尝试过于频繁，请稍后再试")
     public Result<LoginUserVO> login(@Valid @RequestBody LoginDTO dto, HttpServletRequest request) {
         LoginUser loginUser = authService.authenticate(dto, resolveClientIp(request));
 
@@ -72,8 +79,12 @@ public class AuthController {
 
     /**
      * 注册。成功后不自动登录，前端需再调用一次登录接口。
+     *
+     * <p>限流按 IP 且比登录更严：注册会被用来批量灌入垃圾账号，
+     * 正常用户几分钟内不会注册两次，每分钟 3 次足够。</p>
      */
     @PostMapping("/register")
+    @RateLimit(count = 3, seconds = 60, key = RateLimit.Key.IP, message = "注册过于频繁，请稍后再试")
     public Result<Long> register(@Valid @RequestBody RegisterDTO dto) {
         return Result.ok(authService.register(dto));
     }

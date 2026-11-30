@@ -1,5 +1,8 @@
 package com.lab.cms.web;
 
+import com.lab.cms.auth.aspect.RequirePermission;
+import com.lab.cms.auth.login.PermConstants;
+import com.lab.cms.auth.login.security.RateLimit;
 import com.lab.cms.common.PageResult;
 import com.lab.cms.common.Result;
 import com.lab.cms.content.comment.dto.CommentAuditDTO;
@@ -43,8 +46,10 @@ public class CommentController {
 
     /**
      * 发表评论。
+     * <p>限流按用户：评论是刷屏与灌水的重灾区，同一用户一分钟 5 条足够正常交流。</p>
      */
     @PostMapping
+    @RateLimit(count = 5, seconds = 60, key = RateLimit.Key.USER, message = "评论过于频繁，请稍后再试")
     public Result<Long> create(@Valid @RequestBody CommentCreateDTO dto, HttpServletRequest request) {
         return Result.ok(commentService.create(dto, resolveClientIp(request)));
     }
@@ -59,8 +64,11 @@ public class CommentController {
 
     /**
      * 分页查询评论（后台）。
+     * <p>与前台 {@code /tree} 的区别：本接口不过滤审核状态，会返回待审与已拒绝的评论，
+     * 等于把未公开内容暴露给调用方，故要求 {@code article:audit} 权限。</p>
      */
     @GetMapping("/page")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<PageResult<CommentVO>> page(CommentQuery query) {
         return Result.ok(commentService.page(query));
     }
@@ -83,8 +91,11 @@ public class CommentController {
 
     /**
      * 审核评论，只允许待审 → 通过 / 拒绝。
+     * <p>复用 {@code article:audit}：审核话术类内容与审核文章性质相同，
+     * 由审核员角色统一负责，不为评论单开权限点。</p>
      */
     @PutMapping("/{id:\\d+}/audit")
+    @RequirePermission(PermConstants.ARTICLE_AUDIT)
     public Result<Void> audit(@PathVariable("id") Long id, @Valid @RequestBody CommentAuditDTO dto) {
         commentService.audit(id, dto.getStatus());
         return Result.ok();
@@ -92,8 +103,11 @@ public class CommentController {
 
     /**
      * 删除评论，子评论级联删除。
+     * <p>复用 {@code article:delete}：删除是破坏性操作，与删文章同属管理员权限；
+     * 给审核员则审核员可清空一整个讨论串，代价过高。</p>
      */
     @DeleteMapping("/{id:\\d+}")
+    @RequirePermission(PermConstants.ARTICLE_DELETE)
     public Result<Void> delete(@PathVariable("id") Long id) {
         commentService.delete(id);
         return Result.ok();
@@ -101,8 +115,11 @@ public class CommentController {
 
     /**
      * 点赞，返回最新点赞数。
+     * <p>限流按「用户 + 接口」：点赞是最容易被脚本刷的接口，
+     * 正常用户一分钟点赞十几条已属频繁，20 次足够；按接口计数避免与其他接口共用配额。</p>
      */
     @PostMapping("/{id:\\d+}/like")
+    @RateLimit(count = 20, seconds = 60, key = RateLimit.Key.USER_AND_API, message = "操作过于频繁，请稍后再试")
     public Result<Integer> like(@PathVariable("id") Long id) {
         return Result.ok(commentService.like(id));
     }

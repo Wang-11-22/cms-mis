@@ -7,7 +7,8 @@
     "dev": "vite",
     "clean": "node -e \"require('fs').rmSync('../src/main/webapp/assets',{recursive:true,force:true})\"",
     "build": "npm run clean && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node test/run-all.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

@@ -32,16 +32,23 @@ public final class SessionHint {
         if (session == null) {
             return;
         }
-        // 只有登录过的会话才提示；不含 LoginUser 的空会话不作处理
-        if (session.getAttribute(LoginUser.SESSION_KEY) == null) {
-            return;
+        try {
+            // 只有登录过的会话才提示；不含 LoginUser 的空会话不作处理
+            if (session.getAttribute(LoginUser.SESSION_KEY) == null) {
+                return;
+            }
+            int remaining = remainingSeconds(session);
+            if (remaining < 0) {
+                // 部分容器在会话刚失效时可能返回负数，此时不写头，交由 401 逻辑处理
+                return;
+            }
+            response.setHeader(SessionPolicy.HEADER_SESSION_REMAINING, String.valueOf(remaining));
+        } catch (IllegalStateException ex) {
+            // 会话已被容器失效（空闲超时或并发 logout）时，getAttribute 会抛 IllegalStateException。
+            // 本方法只是「顺带写个提示头」，绝不能因此让主请求失败——
+            // 不捕获的话，一个超时后仍在处理中的请求会变成 500，
+            // 而不是应有的 401「请重新登录」。
         }
-        int remaining = remainingSeconds(session);
-        if (remaining < 0) {
-            // 部分容器在会话刚失效时可能返回负数，此时不写头，交由 401 逻辑处理
-            return;
-        }
-        response.setHeader(SessionPolicy.HEADER_SESSION_REMAINING, String.valueOf(remaining));
     }
 
     /**
