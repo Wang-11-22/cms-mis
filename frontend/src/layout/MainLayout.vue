@@ -67,6 +67,8 @@ const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
 const menus = computed(() =>
   router.getRoutes()
     .filter((r) => r.meta && r.meta.title && r.path.startsWith('/') && r.path !== '/login')
+    // hidden 用于「有 title 但不进菜单」的详情/编辑类子页面
+    .filter((r) => !r.meta.hidden)
     .filter((r) => hasPermission(r.meta.perm))
     .map((r) => ({ path: r.path, title: r.meta.title, icon: iconMap[r.meta.icon] || Odometer }))
 )
