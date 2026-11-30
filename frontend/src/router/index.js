@@ -35,9 +35,23 @@ const routes = [
         meta: { title: '文章管理', icon: 'Document', perm: 'article:add' }
       },
       {
+        // 子页面：meta.title 供顶栏显示，meta.hidden 让 MainLayout 不把它当侧边栏菜单项。
+        // 只写 title 不写 hidden 的话，「新建文章」「编辑文章」会跑进左侧菜单里。
+        path: 'articles/new',
+        name: 'articleCreate',
+        component: () => import('@/views/ArticleEdit.vue'),
+        meta: { title: '新建文章', perm: 'article:add', hidden: true }
+      },
+      {
+        path: 'articles/:id/edit',
+        name: 'articleEdit',
+        component: () => import('@/views/ArticleEdit.vue'),
+        meta: { title: '编辑文章', perm: 'article:edit', hidden: true }
+      },
+      {
         path: 'taxonomy',
         name: 'taxonomy',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/CategoryList.vue'),
         meta: { title: '分类与标签', icon: 'Files', perm: 'category:manage' }
       },
       {
@@ -61,7 +75,7 @@ const routes = [
       {
         path: 'logs',
         name: 'logs',
-        component: () => import('@/views/PlaceholderView.vue'),
+        component: () => import('@/views/LogList.vue'),
         meta: { title: '日志管理', icon: 'Tickets', perm: 'log:view' }
       }
     ]

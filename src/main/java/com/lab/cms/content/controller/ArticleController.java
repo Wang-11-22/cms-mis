@@ -4,6 +4,7 @@ import com.lab.cms.auth.aspect.RequirePermission;
 import com.lab.cms.auth.login.LoginContext;
 import com.lab.cms.auth.login.LoginUser;
 import com.lab.cms.auth.login.PermConstants;
+import com.lab.cms.auth.login.security.RateLimit;
 import com.lab.cms.common.BusinessException;
 import com.lab.cms.common.ErrorCode;
 import com.lab.cms.common.PageResult;
@@ -88,9 +89,13 @@ public class ArticleController {
         return Result.ok(articleService.detail(id));
     }
 
-    /** 新增文章，作者取自当前登录用户，不接受前端传入 */
+    /**
+     * 新增文章，作者取自当前登录用户，不接受前端传入。
+     * <p>限流按用户：正常写稿不会一分钟发 10 篇，超限多半是脚本。</p>
+     */
     @PostMapping
     @RequirePermission(PermConstants.ARTICLE_ADD)
+    @RateLimit(count = 10, seconds = 60, key = RateLimit.Key.USER, message = "发布过于频繁，请稍后再试")
     public Result<Long> create(@Valid @RequestBody ArticleSaveDTO dto, HttpServletRequest request) {
         dto.setId(null);
         return Result.ok(articleService.create(dto, currentUserId(request)));

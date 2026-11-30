@@ -47,12 +47,14 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Odometer, Document, Files, Checked, User, Tickets, ChatDotRound
 } from '@element-plus/icons-vue'
 import { logout as logoutApi } from '@/api/auth'
 import { clearLoginState, currentUserName, currentRole, hasPermission } from '@/api/session'
+import { onSessionWarning, renewSession } from '@/api/sessionTracker'
+import request from '@/api/request'
 
 const route = useRoute()
 const router = useRouter()
@@ -65,6 +67,8 @@ const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
 const menus = computed(() =>
   router.getRoutes()
     .filter((r) => r.meta && r.meta.title && r.path.startsWith('/') && r.path !== '/login')
+    // hidden 用于「有 title 但不进菜单」的详情/编辑类子页面
+    .filter((r) => !r.meta.hidden)
     .filter((r) => hasPermission(r.meta.perm))
     .map((r) => ({ path: r.path, title: r.meta.title, icon: iconMap[r.meta.icon] || Odometer }))
 )
@@ -86,6 +90,51 @@ async function onLogout() {
     router.replace('/login')
   }
 }
+
+/**
+ * 会话临近超时的续期提示。
+ *
+ * 后端在响应头 X-Session-Remaining 里给出剩余秒数，sessionTracker 在不足 5 分钟时回调这里。
+ * 用户点「继续」即发起一次 /api/auth/me，服务端会把会话活跃时间后延；
+ * 点「退出」则主动登出，避免留下一个随时会失效的半登录状态。
+ */
+let confirming = false
+
+async function promptRenew(remainingSeconds) {
+  // 多个请求可能同时触发，弹窗只允许存在一个
+  if (confirming) return
+  confirming = true
+  const minutes = Math.max(1, Math.ceil(remainingSeconds / 60))
+  try {
+    await ElMessageBox.confirm(
+      `您的登录状态将在约 ${minutes} 分钟后失效，是否继续留在当前页面？`,
+      '会话即将过期',
+      {
+        confirmButtonText: '继续',
+        cancelButtonText: '退出登录',
+        type: 'warning',
+        closeOnClickModal: false,
+        showClose: false
+      }
+    )
+    await renewSession(request)
+    ElMessage.success('已续期，可继续操作')
+  } catch {
+    // 点「退出」或关闭弹窗：主动登出，避免停留在失效边缘
+    await onLogout()
+  } finally {
+    confirming = false
+  }
+}
+
+onMounted(() => {
+  onSessionWarning(promptRenew)
+})
+
+onUnmounted(() => {
+  // 卸载时解绑，防止重复注册后一次提示弹两次
+  onSessionWarning(null)
+})
 </script>
 
 <style scoped>

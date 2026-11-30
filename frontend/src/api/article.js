@@ -93,10 +93,12 @@ export function getArticleTags(id) {
 
 /**
  * 覆盖式替换文章标签。
+ * 后端签名是 @RequestBody List<Long>，请求体必须是**裸数组**；
+ * 包成 { tagIds: [...] } 会因类型不匹配直接 500（联调实测确认）。
  *
  * @param {number|string} id 文章 ID
- * @param {Array<number>} tagIds 标签 ID 列表
+ * @param {Array<number>} tagIds 标签 ID 列表，传 [] 表示清空
  */
 export function replaceArticleTags(id, tagIds) {
-  return request.put(`/api/content/articles/${id}/tags`, { tagIds })
+  return request.put(`/api/content/articles/${id}/tags`, tagIds || [])
 }

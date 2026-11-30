@@ -87,10 +87,13 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { deleteArticle, pageArticles } from '@/api/article'
 import { getCategoryTree } from '@/api/category'
+
+const router = useRouter()
 
 /** 状态字典与后端 CmsArticle 保持一致：0 草稿 / 1 待审 / 2 已发布 / 3 已下架 */
 const STATUS_MAP = {
@@ -184,11 +187,11 @@ function onSizeChange() {
 }
 
 function onCreate() {
-  ElMessage.info('新建文章页尚未开发（ArticleEdit.vue 由组长/聂文韬负责）')
+  router.push('/articles/new')
 }
 
 function onEdit(row) {
-  ElMessage.info(`编辑文章 #${row.id} 的页面尚未开发`)
+  router.push(`/articles/${row.id}/edit`)
 }
 
 async function onDelete(row) {
