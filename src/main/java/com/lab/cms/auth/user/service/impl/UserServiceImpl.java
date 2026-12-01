@@ -35,6 +35,9 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public PageResult<UserVO> page(UserQueryDTO query) {
+        // 空串会覆盖 DTO 默认值变成 null，这里兜底，避免 new Page(null, null) 触发 500
+        long current = query.getPage() == null ? 1L : query.getPage();
+        long size = query.getSize() == null ? 10L : query.getSize();
         LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(query.getKeyword())) {
             String kw = query.getKeyword().trim();
@@ -45,7 +48,7 @@ public class UserServiceImpl implements UserService {
         }
         wrapper.orderByDesc(SysUser::getId);
 
-        Page<SysUser> page = userMapper.selectPage(new Page<>(query.getPage(), query.getSize()), wrapper);
+        Page<SysUser> page = userMapper.selectPage(new Page<>(current, size), wrapper);
         List<UserVO> records = page.getRecords().stream().map(this::toVO).collect(Collectors.toList());
         return new PageResult<>(records, page.getTotal(), page.getCurrent(), page.getSize());
     }
