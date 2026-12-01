@@ -64,7 +64,8 @@ public class LoginInterceptor implements HandlerInterceptor {
      * {@code @RestControllerAdvice} 捕获，那样会得到 Tomcat 默认错误页而非统一返回体。
      */
     private void writeUnauthorized(HttpServletResponse response) throws Exception {
-        response.setStatus(HttpServletResponse.SC_OK);
+        // 未登录：HTTP 401，body 仍带业务码，前端两种形态都能识别
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/json;charset=UTF-8");
         String body = objectMapper.writeValueAsString(Result.fail(ErrorCode.UNAUTHORIZED));
         try (PrintWriter writer = response.getWriter()) {

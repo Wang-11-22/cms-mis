@@ -41,6 +41,6 @@ public class WebAppInitializer extends AbstractAnnotationConfigDispatcherServlet
     @Override
     protected Filter[] getServletFilters() {
         CharacterEncodingFilter encoding = new CharacterEncodingFilter("UTF-8", true);
-        return new Filter[]{encoding};
+        return new Filter[]{encoding, new NoCacheFilter()};
     }
 }
