@@ -16,36 +16,62 @@
       </div>
     </section>
 
-    <el-row :gutter="16" class="stats">
+    <el-row :gutter="16" class="stats" v-loading="loading">
       <el-col v-for="card in cards" :key="card.label" :xs="12" :sm="12" :md="6">
         <div class="stat">
           <div class="stat-label">{{ card.label }}</div>
           <div class="stat-value">{{ card.value }}</div>
+          <div v-if="card.hint" class="stat-hint">{{ card.hint }}</div>
         </div>
       </el-col>
     </el-row>
 
     <section class="tips">
-      <h3>开发提示</h3>
+      <h3>系统状态</h3>
       <ul>
-        <li>前端基建已就绪：Vite + Vue 3 + Element Plus + Router + axios</li>
-        <li>已接入：登录、退出、路由守卫、菜单权限过滤、文章列表</li>
-        <li>待接入：分类与标签页、审核页、日志页、用户管理页、工作台统计</li>
+        <li>已接入：登录 / 退出、路由守卫、菜单与按钮权限过滤、工作台统计</li>
+        <li>已接入：文章管理（含富文本编辑）、分类与标签、审核、评论、用户、日志</li>
+        <li>已接入：附件上传与头像、工作台统计、操作日志切面</li>
       </ul>
     </section>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { currentPermissions, currentRole, currentUserName } from '@/api/session'
+import { getStatsOverview } from '@/api/stats'
 
-const cards = [
-  { label: '文章总数', value: '-' },
-  { label: '待审核', value: '-' },
-  { label: '用户数', value: '-' },
-  { label: '今日发布', value: '-' }
-]
+const loading = ref(false)
+const stats = ref(null)
+
+function fmt(value) {
+  return value === null || value === undefined ? '-' : value
+}
+
+const cards = computed(() => [
+  { label: '文章总数', value: fmt(stats.value?.articleTotal) },
+  { label: '待审核', value: fmt(stats.value?.pendingCount) },
+  {
+    label: '用户数',
+    value: fmt(stats.value?.userCount),
+    hint: stats.value && stats.value.userCountVisible === false ? '无查看权限' : ''
+  },
+  { label: '今日发布', value: fmt(stats.value?.todayPublished) }
+])
+
+onMounted(loadStats)
+
+async function loadStats() {
+  loading.value = true
+  try {
+    stats.value = await getStatsOverview()
+  } catch {
+    // 拦截器已提示；保留占位符
+  } finally {
+    loading.value = false
+  }
+}
 
 const roleNameMap = { ADMIN: '管理员', EDITOR: '编辑', AUDITOR: '审核' }
 
@@ -147,6 +173,11 @@ const permCount = computed(() => currentPermissions().length)
   font-weight: 700;
   color: #32365a;
   letter-spacing: 1px;
+}
+.stat-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9aa0c0;
 }
 
 .tips {

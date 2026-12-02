@@ -19,6 +19,7 @@ import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Controller;
@@ -26,7 +27,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import javax.sql.DataSource;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Properties;
 
 /**
  * 根容器：数据源、事务、MyBatis-Plus 工厂、Service 与切面。
@@ -45,11 +53,14 @@ import javax.sql.DataSource;
 @MapperScan({
         "com.lab.cms.auth.mapper",
         "com.lab.cms.content.mapper",
-        "com.lab.cms.log.mapper"
+        "com.lab.cms.log.mapper",
+        "com.lab.cms.attachment.mapper"
 })
 @EnableTransactionManagement
 // AOP 代理移到 SpringMvcConfig：切面需要代理 @Controller，而 BeanPostProcessor 只在定义它的容器内生效
 public class SpringConfig {
+
+    private static final Logger log = LoggerFactory.getLogger(SpringConfig.class);
 
     /** 保证 @Value("${jdbc.xxx}") 能与 jdbc.properties 一起工作 */
     @Bean
@@ -58,27 +69,52 @@ public class SpringConfig {
     }
 
     /**
-     * Druid 数据源。这里不设置 initMethod，应用启动时不强制连库，
-     * 首次真正执行 SQL 时才初始化连接池，便于前端与配置类先行联调。
+     * Druid 数据源。
+     * <p>直接读取 classpath:jdbc.properties，不依赖 {@code @Value} 占位符解析：
+     * 占位符一旦解析为空，连接池会以空密码反复建连失败且无法自愈，排查成本很高。</p>
      */
     @Bean(destroyMethod = "close")
-    public DataSource dataSource(
-            @Value("${jdbc.driver:com.mysql.cj.jdbc.Driver}") String driver,
-            @Value("${jdbc.url:}") String url,
-            @Value("${jdbc.username:}") String username,
-            @Value("${jdbc.password:}") String password) {
+    public DataSource dataSource() throws IOException {
+        Properties props = loadJdbcProperties();
+        String driver = props.getProperty("jdbc.driver", "com.mysql.cj.jdbc.Driver");
+        String url = props.getProperty("jdbc.url", "");
+        String username = props.getProperty("jdbc.username", "");
+        String password = props.getProperty("jdbc.password", "");
+
+        if (url.isEmpty()) {
+            throw new IllegalStateException("jdbc.properties 中缺少 jdbc.url，请检查 src/main/resources/jdbc.properties");
+        }
+        log.info("数据源配置: url={}, username={}, passwordLength={}", url, username, password.length());
+
         DruidDataSource ds = new DruidDataSource();
         ds.setDriverClassName(driver);
         ds.setUrl(url);
         ds.setUsername(username);
         ds.setPassword(password);
-        ds.setInitialSize(2);
-        ds.setMinIdle(2);
+        // 启动阶段不强制建连：MySQL 尚未就绪时也能完成容器启动。
+        // 否则 init 失败会让连接池进入 failContinuous 状态（creating=0），只能重启恢复。
+        ds.setInitialSize(0);
+        ds.setMinIdle(0);
         ds.setMaxActive(10);
         ds.setMaxWait(5000);
+        // 借出前校验 + 失败重试：MySQL 重启后连接池可自动恢复
         ds.setValidationQuery("SELECT 1");
         ds.setTestWhileIdle(true);
+        ds.setTestOnBorrow(true);
+        ds.setKeepAlive(true);
+        ds.setBreakAfterAcquireFailure(false);
+        ds.setConnectionErrorRetryAttempts(3);
+        ds.setTimeBetweenConnectErrorMillis(1000);
         return ds;
+    }
+
+    /** 读取 classpath 下的 jdbc.properties（UTF-8） */
+    private Properties loadJdbcProperties() throws IOException {
+        Properties props = new Properties();
+        try (InputStream in = new ClassPathResource("jdbc.properties").getInputStream()) {
+            props.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        return props;
     }
 
     /** MyBatis-Plus 会话工厂：XML 映射 + 分页插件 + 乐观锁插件 */
