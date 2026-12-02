@@ -69,7 +69,7 @@
           <el-input v-model="form.username" :disabled="editing" placeholder="字母、数字、下划线" />
         </el-form-item>
         <el-form-item v-if="!editing" label="初始密码" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="6-32 位" />
+          <el-input v-model="form.password" type="password" show-password placeholder="8-32 位，含字母、数字、符号" />
         </el-form-item>
         <el-form-item label="姓名" prop="realName">
           <el-input v-model="form.realName" />
@@ -97,7 +97,7 @@
           <span>{{ resetTarget?.username }}</span>
         </el-form-item>
         <el-form-item label="新密码">
-          <el-input v-model="newPassword" type="password" show-password placeholder="6-32 位" />
+          <el-input v-model="newPassword" type="password" show-password placeholder="8-32 位，含字母、数字、符号" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -141,7 +141,10 @@ const rules = {
     { required: true, message: '请输入用户名', trigger: 'blur' },
     { pattern: /^[A-Za-z0-9_]{3,20}$/, message: '3-20 位字母、数字或下划线', trigger: 'blur' }
   ],
-  password: [{ min: 6, max: 32, message: '密码长度 6-32', trigger: 'blur' }],
+  password: [
+    { required: true, message: '请输入初始密码', trigger: 'blur' },
+    { pattern: /^(?=.*[A-Za-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,32}$/, message: '密码需 8-32 位，且包含字母、数字和符号', trigger: 'blur' }
+  ],
   realName: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
 }
 
@@ -240,8 +243,8 @@ function openReset(row) {
 }
 
 async function doReset() {
-  if (!newPassword.value || newPassword.value.length < 6) {
-    ElMessage.warning('新密码至少 6 位')
+  if (!newPassword.value || newPassword.value.length < 8) {
+    ElMessage.warning('新密码至少 8 位，且含字母、数字、符号')
     return
   }
   saving.value = true

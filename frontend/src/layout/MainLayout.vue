@@ -78,6 +78,16 @@ const roleName = computed(() => roleNameMap[currentRole()] || '')
 const avatarText = computed(() => (currentUserName() || 'U').slice(0, 1))
 
 async function onLogout() {
+  try {
+    await ElMessageBox.confirm('退出后需要重新登录，确定退出吗？', '退出登录', {
+      confirmButtonText: '确定退出',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    // 用户取消
+    return
+  }
   loggingOut.value = true
   try {
     await logoutApi()

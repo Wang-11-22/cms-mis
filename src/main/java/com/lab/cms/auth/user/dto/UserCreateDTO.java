@@ -4,6 +4,7 @@ import lombok.Data;
 
 import javax.validation.constraints.Email;
 import javax.validation.constraints.NotBlank;
+import com.lab.cms.common.constant.PasswordPolicy;
 import javax.validation.constraints.Pattern;
 import javax.validation.constraints.Size;
 
@@ -19,7 +20,8 @@ public class UserCreateDTO {
     private String username;
 
     @NotBlank(message = "密码不能为空")
-    @Size(min = 6, max = 32, message = "密码长度 6-32")
+    @Size(min = 8, max = 32, message = "密码长度 8-32")
+    @Pattern(regexp = PasswordPolicy.REGEXP, message = PasswordPolicy.MESSAGE)
     private String password;
 
     @NotBlank(message = "真实姓名不能为空")

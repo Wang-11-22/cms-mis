@@ -3,6 +3,7 @@ package com.lab.cms.stats.vo;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.Map;
 
 /**
  * 工作台概览统计。
@@ -25,6 +26,12 @@ public class StatsOverviewVO implements Serializable {
 
     /** 今日已发布文章数 */
     private Long todayPublished;
+
+    /**
+     * 文章状态分布：draft / pending / published / offline，用于工作台可视化。
+     * 键固定为这四个，缺失状态补 0。
+     */
+    private Map<String, Long> statusDistribution;
 
     /** 调用方是否可见 userCount，供前端决定展示方式 */
     private Boolean userCountVisible;

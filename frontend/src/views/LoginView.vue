@@ -36,8 +36,6 @@
 
         <el-button class="submit" size="large" :loading="loading" @click="onLogin">登 录</el-button>
       </el-form>
-
-      <p class="tip">测试账号：admin / admin123</p>
     </section>
   </div>
 </template>

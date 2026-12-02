@@ -11,11 +11,15 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Service
 public class StatsServiceImpl implements StatsService {
 
+    private static final int STATUS_DRAFT = 0;
     private static final int STATUS_PENDING = 1;
+    private static final int STATUS_OFFLINE = 3;
     private static final int STATUS_PUBLISHED = 2;
     private static final int USER_ENABLED = 1;
 
@@ -43,11 +47,25 @@ public class StatsServiceImpl implements StatsService {
                 .ge(CmsArticle::getPublishTime, todayStart)
                 .lt(CmsArticle::getPublishTime, todayStart.plusDays(1))));
 
+        Map<String, Long> distribution = new LinkedHashMap<>();
+        distribution.put("draft", countByStatus(STATUS_DRAFT));
+        distribution.put("pending", countByStatus(STATUS_PENDING));
+        distribution.put("published", countByStatus(STATUS_PUBLISHED));
+        distribution.put("offline", countByStatus(STATUS_OFFLINE));
+        vo.setStatusDistribution(distribution);
+
         vo.setUserCountVisible(canViewUserCount);
         if (canViewUserCount) {
             // 口径：全部账号数（含已禁用），与用户管理列表的 total 保持一致
             vo.setUserCount(userMapper.selectCount(new LambdaQueryWrapper<>()));
         }
         return vo;
+    }
+
+    /** 按文章状态统计数量，供工作台状态分布使用 */
+    private long countByStatus(int status) {
+        Long count = articleMapper.selectCount(new LambdaQueryWrapper<CmsArticle>()
+                .eq(CmsArticle::getStatus, status));
+        return count == null ? 0L : count;
     }
 }
