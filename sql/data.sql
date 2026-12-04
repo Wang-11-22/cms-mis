@@ -1,7 +1,7 @@
 -- ============================================================
 -- cms-mis 初始化数据
 -- 执行：mysql -uroot -p < sql/data.sql
--- 演示账号：admin/admin123  editor/editor123  auditor/audit123
+-- 演示账号：admin/Admin@2026  editor/Editor@2026  auditor/Auditor@2026（均满足 8-32 位、字母+数字+符号）
 -- 密码存储：SHA-256(salt + 明文) 的十六进制小写
 -- ============================================================
 USE ssm_cms;
@@ -27,9 +27,9 @@ INSERT INTO sys_permission (id, perm_code, perm_name, module) VALUES
 
 -- 用户（密码 = SHA-256(salt+明文)）
 INSERT INTO sys_user (id, username, password, salt, real_name, email, status) VALUES
-(1, 'admin',   '6f3addecb8ed328b7dab6f9faa6596381d9811f4ddea7f4941c5e72b37f53871', 'cms2026a', '系统管理员', 'admin@cms.local',   1),
-(2, 'editor',  'b63578fd6b9e7889f09f534622f711e687377d30c7c710552e834a2ec656f6c6', 'cms2026e', '内容编辑',   'editor@cms.local',  1),
-(3, 'auditor', 'a9d5bf7a8ecccc20ceae54d71d2849f9d431290bf3c403d7423c784bb796c027', 'cms2026u', '内容审核',   'auditor@cms.local', 1);
+(1, 'admin',   '4a874b22c4b46b4dc7a2a6e11cc028d1e9a94693b8ba4dbeae38cb2cdfc634ac', 'fb542a13e5a3949bf5f0c3c21ffb6cf7', '系统管理员', 'admin@cms.local',   1),
+(2, 'editor',  '90c2d9a98365ef1c787fd09f02c2b5db6debb9f046164a99b7573c58214cf57a', 'a5d80d6bbe78ed1ca6868d947125c7e2', '内容编辑',   'editor@cms.local',  1),
+(3, 'auditor', '6a9e4dc1cc6aef698df6d1430548505e818a7bc7b3018799772396be7e44b145', 'a7edeb73d7211676c04eb74b19a31703', '内容审核',   'auditor@cms.local', 1);
 
 -- 用户-角色
 INSERT INTO sys_user_role (user_id, role_id) VALUES (1,1),(2,2),(3,3);
