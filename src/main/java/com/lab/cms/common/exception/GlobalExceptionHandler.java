@@ -12,6 +12,9 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -57,6 +60,29 @@ public class GlobalExceptionHandler {
                 .map(ConstraintViolation::getMessage)
                 .collect(Collectors.joining("；"));
         return badRequest(Result.fail(ErrorCode.PARAM_ERROR, message));
+    }
+
+    /** 请求体不是合法 JSON / 字段类型不匹配 */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Result<Void>> handleNotReadable(HttpMessageNotReadableException ex) {
+        log.warn("请求体解析失败: {}", ex.getMessage());
+        return badRequest(Result.fail(ErrorCode.PARAM_ERROR, "请求体格式错误，请检查 JSON 格式与字段类型"));
+    }
+
+    /** Content-Type 不支持，例如把 JSON 接口当 text/plain 调用 */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Result<Void>> handleMediaType(HttpMediaTypeNotSupportedException ex) {
+        log.warn("不支持的 Content-Type: {}", ex.getContentType());
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(Result.fail(415, "不支持的 Content-Type，请使用 application/json"));
+    }
+
+    /** 请求方法不支持，例如把 POST 接口用 GET 调用 */
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Result<Void>> handleMethod(HttpRequestMethodNotSupportedException ex) {
+        log.warn("不支持的请求方法: {}", ex.getMethod());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(Result.fail(405, "不支持的请求方法：" + ex.getMethod()));
     }
 
     /** 上传文件超过限制：客户端错误，返回 400 而不是 500 */
