@@ -8,8 +8,8 @@
     </template>
 
     <el-table v-loading="loading" :data="rows" border stripe style="width: 100%">
-      <el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
-      <el-table-column prop="summary" label="摘要" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="title" label="标题" min-width="200" show-overflow-tooltip />
+      <el-table-column prop="summary" label="摘要" min-width="170" show-overflow-tooltip />
       <el-table-column prop="categoryName" label="分类" width="130" align="center" />
       <el-table-column prop="authorName" label="作者" width="110" align="center" />
       <el-table-column label="提交时间" width="165" align="center">
@@ -21,7 +21,7 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="260" align="center" fixed="right">
+      <el-table-column label="操作" width="260" align="center">
         <template #default="{ row }">
           <el-button link type="success" @click="onApprove(row)">通过</el-button>
           <el-button link type="danger" @click="onReject(row)">驳回</el-button>

@@ -36,8 +36,8 @@
 
     <el-table v-loading="loading" :data="rows" border stripe style="width: 100%">
       <el-table-column prop="id" label="ID" width="70" align="center" />
-      <el-table-column prop="content" label="评论内容" min-width="260" show-overflow-tooltip />
-      <el-table-column prop="articleTitle" label="所属文章" min-width="200" show-overflow-tooltip />
+      <el-table-column prop="content" label="评论内容" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="articleTitle" label="所属文章" min-width="170" show-overflow-tooltip />
       <el-table-column label="评论人" width="130" align="center">
         <template #default="{ row }">{{ row.realName || row.username || '—' }}</template>
       </el-table-column>
@@ -48,7 +48,7 @@
       </el-table-column>
       <el-table-column prop="likeCount" label="点赞" width="70" align="center" />
       <el-table-column prop="createTime" label="评论时间" width="165" align="center" />
-      <el-table-column label="操作" width="250" align="center" fixed="right">
+      <el-table-column label="操作" width="250" align="center">
         <template #default="{ row }">
           <el-button link type="success" :disabled="row.status !== 0" @click="onApprove(row)">通过</el-button>
           <el-button link type="danger" :disabled="row.status !== 0" @click="onReject(row)">拒绝</el-button>

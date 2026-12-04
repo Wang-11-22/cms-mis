@@ -49,7 +49,7 @@
       <el-table-column prop="module" label="模块" width="110" align="center" />
       <el-table-column prop="operation" label="操作" min-width="150" show-overflow-tooltip />
       <el-table-column prop="username" label="操作人" width="110" align="center" />
-      <el-table-column prop="requestUri" label="接口" min-width="220" show-overflow-tooltip />
+      <el-table-column prop="requestUri" label="接口" min-width="180" show-overflow-tooltip />
       <el-table-column label="耗时" width="90" align="center">
         <template #default="{ row }">{{ row.costMs != null ? row.costMs + ' ms' : '—' }}</template>
       </el-table-column>
@@ -60,7 +60,7 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="90" align="center" fixed="right">
+      <el-table-column label="操作" width="90" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="onDetail(row)">详情</el-button>
         </template>

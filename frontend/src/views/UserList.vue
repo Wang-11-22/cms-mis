@@ -17,7 +17,7 @@
       <el-button @click="resetQuery">重置</el-button>
     </div>
 
-    <el-table :data="rows" v-loading="loading" border stripe>
+    <el-table :data="rows" v-loading="loading" border stripe style="width: 100%">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column label="头像" width="76">
         <template #default="{ row }">
@@ -28,7 +28,7 @@
       </el-table-column>
       <el-table-column prop="username" label="用户名" width="130" />
       <el-table-column prop="realName" label="姓名" width="120" />
-      <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="email" label="邮箱" min-width="160" show-overflow-tooltip />
       <el-table-column prop="phone" label="手机" width="140" />
       <el-table-column label="状态" width="90">
         <template #default="{ row }">
@@ -38,7 +38,7 @@
         </template>
       </el-table-column>
       <el-table-column prop="lastLoginTime" label="最后登录" width="170" />
-      <el-table-column label="操作" width="260" fixed="right">
+      <el-table-column label="操作" width="260">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button link :type="row.status === 1 ? 'warning' : 'success'" @click="toggleStatus(row)">

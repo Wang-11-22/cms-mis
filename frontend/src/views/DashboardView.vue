@@ -29,9 +29,8 @@
       </el-col>
     </el-row>
 
-    <el-row :gutter="16" class="panels">
+    <div class="panels-grid">
       <!-- 文章状态分布 -->
-      <el-col :xs="24" :md="12">
         <section class="panel">
           <header class="panel-head">
             <h3>文章状态分布</h3>
@@ -49,10 +48,8 @@
           </div>
           <el-empty v-else description="暂无文章数据" :image-size="70" />
         </section>
-      </el-col>
 
       <!-- 最近操作 -->
-      <el-col :xs="24" :md="12">
         <section class="panel">
           <header class="panel-head">
             <h3>最近操作</h3>
@@ -72,8 +69,7 @@
           </ul>
           <el-empty v-else :description="canViewLog ? '暂无操作记录' : '无日志查看权限'" :image-size="70" />
         </section>
-      </el-col>
-    </el-row>
+    </div>
 
     <!-- 快捷入口 -->
     <section class="panel quick">
@@ -264,9 +260,13 @@ async function loadLogs() {
 .stat-hint { margin-top: 4px; font-size: 11px; color: #9aa0c0; }
 
 /* 面板 */
-.panels { margin-top: 0; margin-bottom: 6px; }
+.panels-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: stretch;
+}
 .panel {
-  height: 100%;
   padding: 18px 22px;
   border-radius: 16px;
   background: #fff;
@@ -304,7 +304,7 @@ async function loadLogs() {
 .log-meta { margin-top: 2px; font-size: 11px; color: #9aa0c0; }
 
 /* 快捷入口 */
-.quick { margin-top: 2px; }
+.quick { margin-top: 0; }
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));

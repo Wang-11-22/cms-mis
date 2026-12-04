@@ -71,7 +71,7 @@
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="280" align="center" fixed="right">
+          <el-table-column label="操作" width="280" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click="openCreateCategory(row)">加子类</el-button>
               <el-button link type="primary" @click="openEditCategory(row)">编辑</el-button>
@@ -151,7 +151,7 @@
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
           </el-table-column>
-          <el-table-column label="操作" width="150" align="center" fixed="right">
+          <el-table-column label="操作" width="150" align="center">
             <template #default="{ row }">
               <el-button link type="primary" @click="openEditTag(row)">编辑</el-button>
               <el-button link type="danger" @click="onDeleteTag(row)">删除</el-button>

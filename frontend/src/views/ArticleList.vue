@@ -44,7 +44,7 @@
 
     <el-table v-loading="loading" :data="rows" border stripe style="width: 100%">
       <el-table-column prop="title" label="标题" min-width="220" show-overflow-tooltip />
-      <el-table-column prop="summary" label="摘要" min-width="240" show-overflow-tooltip />
+      <el-table-column prop="summary" label="摘要" min-width="180" show-overflow-tooltip />
       <el-table-column prop="categoryName" label="分类" width="130" align="center" />
       <el-table-column prop="authorName" label="作者" width="110" align="center" />
       <el-table-column label="状态" width="100" align="center">
@@ -58,7 +58,7 @@
       <el-table-column label="发布时间" width="165" align="center">
         <template #default="{ row }">{{ row.publishTime || '—' }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="150" align="center" fixed="right">
+      <el-table-column label="操作" width="150" align="center">
         <template #default="{ row }">
           <el-button link type="primary" @click="onEdit(row)">编辑</el-button>
           <el-button link type="danger" @click="onDelete(row)">删除</el-button>
