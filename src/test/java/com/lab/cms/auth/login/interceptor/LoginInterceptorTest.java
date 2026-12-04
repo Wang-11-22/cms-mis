@@ -78,12 +78,23 @@ public class LoginInterceptorTest {
         assertFalse("非 LoginUser 属性应按未登录处理", interceptor.preHandle(request, response, new Object()));
     }
 
+    /**
+     * 未登录应返回真实 HTTP 401。
+     * <p>历史背景：项目最初约定「业务异常统一走 HTTP 200 + body.code」，
+     * 后来组长统一改为返回真实状态码（400/401/403/404），理由是：
+     * 真实状态码让浏览器、网关、监控、以及非本项目的前端客户端都能正确识别，
+     * 不必逐个解析业务包体。</p>
+     * <p>本断言随之调整，同时确认 body.code 仍是 401——两处都要对，
+     * 前端既可按状态码拦截，也可按 body 处理。</p>
+     */
     @Test
-    public void shouldReturnHttp200WithBusiness401() throws Exception {
+    public void shouldReturnHttp401WithBusinessCode() throws Exception {
         interceptor.preHandle(request, response, new Object());
 
-        // 前端 axios 依赖 HTTP 200 + body.code 统一处理，不用 401 状态码触发浏览器行为
-        assertEquals(200, response.getStatus());
+        assertEquals("未登录应返回真实 HTTP 401",
+                javax.servlet.http.HttpServletResponse.SC_UNAUTHORIZED, response.getStatus());
+        assertTrue("响应体仍应是统一结构并带 code=401",
+                response.getContentAsString().contains("\"code\":401"));
         assertTrue(response.getContentType().contains("application/json"));
     }
 }

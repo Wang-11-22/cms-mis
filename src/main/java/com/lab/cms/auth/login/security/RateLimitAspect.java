@@ -11,6 +11,7 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.annotation.AnnotationUtils;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -31,7 +32,18 @@ import javax.servlet.http.HttpServletRequest;
  */
 @Aspect
 @Component
+@Order(RateLimitAspect.ORDER)
 public class RateLimitAspect {
+
+    /**
+     * 切面优先级：数值越小越先执行。
+     * <p>限流必须排在最前，理由：无论请求是否合法，频率保护都应先生效。
+     * 若权限切面先跑，攻击者可用大量「无权限」请求探测接口存在性，
+     * 这些请求不消耗限流配额，频率保护形同虚设。</p>
+     * <p>与 {@code PermissionAspect.ORDER}（100）留出 50 的间距，
+     * 便于日后在两者之间插入新切面（如操作日志、审计）。</p>
+     */
+    public static final int ORDER = 50;
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitAspect.class);
 
@@ -98,8 +110,14 @@ public class RateLimitAspect {
             case USER:
             default: {
                 Long userId = currentUserId(request);
-                // 未登录退化为 IP：「谁」拿不到时只能按来源限，总比不限好
-                return userId != null ? "user:" + userId : "ip:" + clientIp(request);
+                // 修正：键必须带接口名。
+                // 原实现只有 "user:{id}"，导致同一用户在不同接口间共享配额——
+                // 发完 10 篇文章后连评论都发不出去，两个无关功能互相牵连。
+                // 现在与 USER_AND_API 实质等价，保留该枚举值是为了语义清晰
+                // （「按用户限」比「按用户加接口限」更贴近调用方的表达意图）。
+                return userId != null
+                        ? "user:" + userId + ":" + api
+                        : "ip:" + clientIp(request) + ":" + api;
             }
         }
     }

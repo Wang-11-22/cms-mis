@@ -44,6 +44,11 @@ public class PermissionAnnotationAuditTest {
         // 评论发布与点赞面向所有登录用户，前台功能
         WHITELIST.add(new WriteEndpoint("CommentController.java", "/api/comment", "create"));
         WHITELIST.add(new WriteEndpoint("CommentController.java", "/api/comment", "like"));
+        // 附件上传与删除：任何登录用户都可能需要上传图片（写文章、评论），
+        // 方法内已有 LoginContext.require 兜住未登录；删除只在「附件未被引用」时允许，
+        // 由 Service 校验，因此不额外要求权限点
+        WHITELIST.add(new WriteEndpoint("AttachmentController.java", "/api/attachments", "upload"));
+        WHITELIST.add(new WriteEndpoint("AttachmentController.java", "/api/attachments", "delete"));
     }
 
     @Test
