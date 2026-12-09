@@ -114,7 +114,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 import {
-  pageUsers, createUser, updateUser, changeUserStatus, resetUserPassword, disableUser
+  pageUsers, createUser, updateUser, changeUserStatus, resetUserPassword, deleteUser
 } from '@/api/user'
 import { listAttachments, attachmentUrl } from '@/api/attachment'
 
@@ -258,9 +258,9 @@ async function doReset() {
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm(`确定禁用用户「${row.username}」吗？禁用后无法登录。`, '提示', { type: 'warning' })
-  await disableUser(row.id)
-  ElMessage.success('已禁用')
+  await ElMessageBox.confirm(`确定删除用户「${row.username}」吗？删除后无法登录，数据保留在数据库。`, '提示', { type: 'warning' })
+  await deleteUser(row.id)
+  ElMessage.success('已删除')
   load()
 }
 </script>

@@ -26,6 +26,6 @@ export function resetUserPassword(id, newPassword) {
   return request.put(`/api/users/${id}/password`, { newPassword })
 }
 
-export function disableUser(id) {
+export function deleteUser(id) {
   return request.delete(`/api/users/${id}`)
 }
