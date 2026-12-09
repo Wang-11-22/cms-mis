@@ -43,6 +43,8 @@ import java.util.Properties;
  */
 @Configuration
 @PropertySource(value = "classpath:jdbc.properties", ignoreResourceNotFound = true)
+// 根容器只扫 Service/Mapper/切面；排除 Controller 与 ControllerAdvice，
+// 否则同一个 Controller 会被父子容器各创建一次，事务与 AOP 都会出问题
 @ComponentScan(
         basePackages = "com.lab.cms",
         excludeFilters = {
@@ -50,6 +52,7 @@ import java.util.Properties;
                 @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = ControllerAdvice.class),
                 @ComponentScan.Filter(type = FilterType.ANNOTATION, classes = Aspect.class)
         })
+// Mapper 只注册在根容器：子容器不需要、也不应该再扫一遍
 @MapperScan({
         "com.lab.cms.auth.mapper",
         "com.lab.cms.content.mapper",

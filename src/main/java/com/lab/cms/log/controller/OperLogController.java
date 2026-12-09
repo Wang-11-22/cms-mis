@@ -28,13 +28,19 @@ public class OperLogController {
         this.operLogService = operLogService;
     }
 
-    /** 分页查询：模块 / 操作人 / 时间区间 */
+    /**
+     * 分页查询：模块精确、操作人模糊、时间区间闭区间。
+     * <p>pageNo/pageSize 不传时默认 1/10；time 参数必须按 yyyy-MM-dd HH:mm:ss 传，
+     * 否则格式转换失败会返回 400。</p>
+     */
     @GetMapping
     @RequirePermission(PermConstants.LOG_VIEW)
     public Result<PageResult<SysOperLog>> page(
             @RequestParam(value = "pageNo", required = false, defaultValue = "1") int pageNo,
             @RequestParam(value = "pageSize", required = false, defaultValue = "10") int pageSize,
+            // 模块精确匹配，来自下拉（/api/logs/modules）
             @RequestParam(value = "module", required = false) String module,
+            // 操作人模糊匹配
             @RequestParam(value = "username", required = false) String username,
             @RequestParam(value = "start", required = false)
             @DateTimeFormat(pattern = "yyyy-MM-dd HH:mm:ss") LocalDateTime start,

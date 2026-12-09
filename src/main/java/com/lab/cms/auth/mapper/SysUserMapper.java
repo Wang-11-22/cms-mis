@@ -3,6 +3,7 @@ package com.lab.cms.auth.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.lab.cms.auth.entity.SysUser;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Update;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
@@ -30,4 +31,11 @@ public interface SysUserMapper extends BaseMapper<SysUser> {
      */
     @Insert("INSERT INTO sys_user_role (user_id, role_id) VALUES (#{userId}, #{roleId})")
     int insertUserRole(@Param("userId") Long userId, @Param("roleId") Long roleId);
+
+    /**
+     * 逻辑删除：把 deleted 置为 id，而不是固定的 1。
+     * <p>唯一索引是 (username, deleted)，用 id 作为删除标记可以让同名账号被删除多次也不冲突。</p>
+     */
+    @Update("UPDATE sys_user SET deleted = id WHERE id = #{id} AND deleted = 0")
+    int logicDeleteById(@Param("id") Long id);
 }

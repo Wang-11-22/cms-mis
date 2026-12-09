@@ -60,6 +60,7 @@ public class AttachmentServiceImpl implements AttachmentService {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "请选择要上传的文件");
         }
+        // 先按大小拦截，避免把超大文件写进磁盘
         if (file.getSize() > MAX_SIZE) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "文件不能超过 15MB");
         }
@@ -67,6 +68,7 @@ public class AttachmentServiceImpl implements AttachmentService {
         String originName = StringUtils.cleanPath(file.getOriginalFilename() == null
                 ? "unknown" : file.getOriginalFilename());
         String ext = extensionOf(originName);
+        // 前端 accept 只是提示，后端必须再按白名单校验一次
         if (!ALLOWED_EXT.contains(ext)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "不支持的文件类型：" + (ext.isEmpty() ? "无扩展名" : ext));
         }
@@ -81,9 +83,11 @@ public class AttachmentServiceImpl implements AttachmentService {
         if (!target.startsWith(rootDir)) {
             throw new BusinessException(ErrorCode.PARAM_ERROR, "非法的文件路径");
         }
+        // 按年月日分层建目录；目录已存在时 createDirectories 不会报错
         Files.createDirectories(target.getParent());
         file.transferTo(target.toFile());
 
+        // 落盘成功后再写库：file_path 存相对路径，换部署根目录不用改数据
         SysAttachment entity = new SysAttachment();
         entity.setOriginName(originName);
         entity.setStoreName(storeName);

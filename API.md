@@ -43,7 +43,7 @@
 | PUT | `/api/users/{id}` | update | 登录即可 | ✅ |
 | PUT | `/api/users/{id}/status` | changeStatus | 登录即可 | ✅ |
 | PUT | `/api/users/{id}/password` | resetPassword | 登录即可 | ✅ |
-| DELETE | `/api/users/{id}` | disable | 登录即可 | ✅ |
+| DELETE | `/api/users/{id}` | delete（逻辑删除） | 登录即可 | ✅ |
 
 ## 文章管理（ArticleController）
 

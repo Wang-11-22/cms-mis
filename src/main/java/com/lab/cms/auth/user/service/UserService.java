@@ -30,6 +30,6 @@ public interface UserService {
     /** 重置密码 */
     void resetPassword(Long id, ResetPasswordDTO dto);
 
-    /** 禁用用户，等价于删除（表无 deleted 字段） */
-    void disable(Long id);
+    /** 逻辑删除用户：@TableLogic 下 deleteById 实际是 UPDATE deleted = 1，数据行保留 */
+    void delete(Long id);
 }

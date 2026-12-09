@@ -34,11 +34,12 @@ CREATE TABLE sys_user (
     email           VARCHAR(100)             DEFAULT NULL   COMMENT '邮箱',
     phone           VARCHAR(20)              DEFAULT NULL   COMMENT '手机号',
     status          TINYINT         NOT NULL DEFAULT 1      COMMENT '1 启用 / 0 禁用',
+    deleted         TINYINT         NOT NULL DEFAULT 0      COMMENT '逻辑删除：0 正常 / 非 0 已删除（值为 id）',
     last_login_time DATETIME                 DEFAULT NULL   COMMENT '最后登录时间',
     create_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    UNIQUE KEY uk_user_username (username),
+    UNIQUE KEY uk_user_username (username, deleted),
     KEY idx_user_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
 

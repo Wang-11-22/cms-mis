@@ -53,16 +53,23 @@ public class OperLogAspect {
         this.objectMapper = mapper;
     }
 
+    /**
+     * 切点：所有标注 @OperLog 的方法。
+     * <p>@Around 既能拿到注解属性，也能在方法前后取时间、捕获异常。</p>
+     */
     @Around("@annotation(operLog)")
     public Object around(ProceedingJoinPoint joinPoint, OperLog operLog) throws Throwable {
         long start = System.currentTimeMillis();
         Object result;
+        // 先执行业务；成功/失败都要落一条日志
         try {
             result = joinPoint.proceed();
         } catch (Throwable ex) {
+            // 失败也记录：success=0，error_msg 存异常摘要；异常继续抛出，不影响原有报错
             save(joinPoint, operLog, start, false, ex.getMessage());
             throw ex;
         }
+        // 成功：记录耗时与成功标记
         save(joinPoint, operLog, start, true, null);
         return result;
     }
@@ -70,6 +77,7 @@ public class OperLogAspect {
     private void save(ProceedingJoinPoint joinPoint, OperLog operLog,
                       long start, boolean success, String errorMsg) {
         try {
+            // 1) 注解上的模块/动作 + 耗时/结果
             SysOperLog entity = new SysOperLog();
             entity.setModule(operLog.module());
             entity.setOperation(operLog.operation());
@@ -78,9 +86,11 @@ public class OperLogAspect {
             entity.setErrorMsg(truncate(errorMsg, ERROR_MAX));
             entity.setCreateTime(LocalDateTime.now());
 
+            // 2) 方法签名（类名#方法名），出问题时能直接定位代码
             MethodSignature signature = (MethodSignature) joinPoint.getSignature();
             entity.setMethod(signature.getDeclaringType().getSimpleName() + "#" + signature.getName());
 
+            // 3) 请求上下文：URI、IP、会话里的操作人
             HttpServletRequest request = currentRequest();
             if (request != null) {
                 entity.setRequestUri(request.getRequestURI());
@@ -94,9 +104,11 @@ public class OperLogAspect {
             if (entity.getUsername() == null) {
                 entity.setUsername("anonymous");
             }
+            // 4) 参数按需序列化：过滤文件流/容器对象，超长截断
             if (operLog.recordParams()) {
                 entity.setParams(truncate(toJson(joinPoint.getArgs()), PARAMS_MAX));
             }
+            // 5) 落库；写日志失败只 warn，绝不影响业务
             operLogService.record(entity);
         } catch (Exception ex) {
             // 日志失败不影响业务

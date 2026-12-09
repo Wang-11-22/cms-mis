@@ -29,6 +29,7 @@ public class OperLogServiceImpl implements OperLogService {
     @Override
     public PageResult<SysOperLog> page(int pageNo, int pageSize, String module,
                                        String username, LocalDateTime start, LocalDateTime end) {
+        // 条件按“模块精确、操作人模糊、时间闭区间”拼接；全部可选
         LambdaQueryWrapper<SysOperLog> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(module)) {
             wrapper.eq(SysOperLog::getModule, module.trim());
@@ -42,6 +43,7 @@ public class OperLogServiceImpl implements OperLogService {
         if (end != null) {
             wrapper.le(SysOperLog::getCreateTime, end);
         }
+        // 按 id 倒序：时间可能重复，id 唯一才能保证分页稳定
         wrapper.orderByDesc(SysOperLog::getId);
 
         Page<SysOperLog> page = operLogMapper.selectPage(new Page<>(pageNo, pageSize), wrapper);

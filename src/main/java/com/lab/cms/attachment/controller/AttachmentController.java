@@ -44,12 +44,18 @@ public class AttachmentController {
         this.attachmentService = attachmentService;
     }
 
+    /**
+     * 上传：file + bizType + bizId。
+     * <p>头像传 bizType=user、bizId=用户 id；文章配图传 article。
+     * recordParams=false：不把文件流写进日志参数。</p>
+     */
     @PostMapping
     @OperLog(module = "附件管理", operation = "上传附件", recordParams = false)
     public Result<AttachmentVO> upload(@RequestParam("file") MultipartFile file,
                                        @RequestParam(value = "bizType", required = false) String bizType,
                                        @RequestParam(value = "bizId", required = false) Long bizId,
                                        HttpServletRequest request) throws IOException {
+        // 上传人从会话取，不信任前端传的 userId
         LoginUser loginUser = LoginContext.require(request);
         return Result.ok(attachmentService.upload(file, bizType, bizId, loginUser.getUserId()));
     }
@@ -79,6 +85,7 @@ public class AttachmentController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename*=UTF-8''" + encoded)
                 .body(resource);
     }
+    /** 删除：本人或管理员；普通用户不能删别人的附件 */
     @DeleteMapping("/{id}")
     @OperLog(module = "附件管理", operation = "删除附件", recordParams = false)
     public Result<Void> delete(@PathVariable Long id, HttpServletRequest request) {
