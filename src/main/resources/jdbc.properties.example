@@ -1,4 +1,7 @@
 jdbc.driver=com.mysql.cj.jdbc.Driver
-jdbc.url=jdbc:mysql://localhost:3306/ssm_cms?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
+jdbc.url=jdbc:mysql://localhost:3306/ssm_cms?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
 jdbc.username=root
-jdbc.password=在这里填本机密码
+jdbc.password=在这里填本机数据库密码
+
+# 附件保存目录，不填则使用当前用户主目录下的 cms-mis-upload
+# upload.dir=自定义绝对路径（可选）

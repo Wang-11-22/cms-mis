@@ -49,9 +49,12 @@ public class AttachmentServiceImpl implements AttachmentService {
     private final String uploadDir;
 
     public AttachmentServiceImpl(SysAttachmentMapper attachmentMapper,
-                                 @Value("${upload.dir:D:/cms-mis-upload}") String uploadDir) {
+                                 @Value("${upload.dir:}") String uploadDir) {
         this.attachmentMapper = attachmentMapper;
-        this.uploadDir = uploadDir;
+        // 未配置 upload.dir 时放到当前用户主目录，避免教师机器没有 D: 盘导致上传失败
+        this.uploadDir = StringUtils.hasText(uploadDir)
+                ? uploadDir.trim()
+                : System.getProperty("user.home") + "/cms-mis-upload";
     }
 
     @Override
